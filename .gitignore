@@ -20,3 +20,6 @@ QuickLook/
 # Plugin package
 *.qlplugin
 QuickLook.wiki/
+
+# Local finesse design history
+.finesse/

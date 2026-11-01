@@ -1,5 +1,8 @@
 # QuickLook.Plugin.PluginManager
 
+> 落地页源码 / Landing source: [docs/index.html](docs/index.html)。官网 / Website: https://yancongya.github.io/QuickLook.Plugin.PluginManager/ 。插件 Release 与 Pages 部署独立验收。 Plugin releases and website deployments are verified separately.
+
+
 > 同系列插件 / More plugins: [SvgaViewer](https://github.com/yancongya/QuickLook.Plugin.SvgaViewer) · [PagViewer](https://github.com/yancongya/QuickLook.Plugin.PagViewer) · [AlphaVideoViewer](https://github.com/yancongya/QuickLook.Plugin.AlphaVideoViewer)
 
 预览 QuickLook 自身数据文件夹时打开的插件管理面板。
@@ -42,6 +45,8 @@
 - 无 WebView2 依赖（原生 WPF 面板）
 
 ### 操作
+
+配置和日志预览是只读；异常日志另有“清空”操作，确认后会截断日志文件，应先保存需要的排查证据。
 
 | 操作 | 方式 |
 |------|------|
@@ -116,6 +121,8 @@ installing or uninstalling.
 - No WebView2 dependency (native WPF panel)
 
 ### Operations
+
+Configuration and log previews are read-only. The separate Clear Log action truncates the exception log after confirmation; preserve evidence first.
 
 | Action | How |
 |--------|-----|
