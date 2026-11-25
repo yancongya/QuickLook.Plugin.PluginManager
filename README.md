@@ -15,12 +15,11 @@
 
 ### 功能特性
 
-- 查看已安装的用户插件与内置插件，含版本与状态
-- 安全卸载用户插件（由 QuickLook 下次启动时完成删除）
-- 浏览 QuickLook Wiki 插件目录（现行与历史插件分组，本地缓存）
-- 从 GitHub Releases 安装/更新插件，带包校验与官方安装器引导
-- 查看 `QuickLook.config`、插件配置与 `QuickLook.Exception.log`
-- 修复操作：打开插件目录、重启 QuickLook、清理残留、解除下载文件锁定
+- **已安装插件管理**：分组切换（全部 / 用户插件 / 内置插件）、搜索过滤、仅看可更新、一键热更新（自动备份旧版并在退出重启后替换）、批量全部更新、安全卸载
+- **目录与版本检测**：浏览 QuickLook Wiki 插件目录（现行 / 历史分段切换 + 15 分钟本地缓存）；温和串行检查更新（优先走 GitHub `/releases/latest` 跳转避免消耗 API 60 次/小时配额，支持 `ghfast.top` / `gh-proxy.com` 镜像回退与 `.qlplugin` 拖入窗口安装）
+- **配置与日志**：左侧列表与右侧预览之间支持拖拽 `GridSplitter` 调节宽度；快速定位常用目录（`QuickLook.Plugin`、`QuickLook`、`PluginManager`）与日志文件（含 `QuickLook.Exception.log` 与 `manager.log`），支持仅看错误过滤
+- **备份、导出与修复**：导出全量配置与插件为 `.zip`（附 `SHA-256` 清单）；导入时逐文件校验并对比 `新增` / `冲突覆盖` / `相同`，支持按项勾选恢复；内置网络诊断（DNS / TCP 443 / HTTPS）、复制诊断信息、清理残留与解除文件锁定
+- **数据目录概览与快捷键**：顶部显示数据根目录占用条（插件 vs 配置缓存占比），支持 `F5`、`Ctrl+F`、`Ctrl+1..4`、`Esc`
 
 ### 使用方法
 
@@ -28,7 +27,7 @@
 2. 选中该文件夹（或其中任意文件），按空格
 3. 插件管理面板打开
 
-安装插件会先把 `.qlplugin` 下载到临时目录，并给出配合 QuickLook 官方安装器完成安装的步骤。安装/卸载后需重启 QuickLook。
+点击「一键更新」或将 `.qlplugin` / `.zip` 备份包直接拖入窗口，即可在预览与校验后自动完成备份、替换并重启 QuickLook。
 
 ### 安装
 
@@ -50,10 +49,11 @@
 
 | 操作 | 方式 |
 |------|------|
-| 刷新 | 右上角刷新按钮（按当前页签执行对应刷新） |
-| 检查更新 | 已安装页每行的检查更新按钮 |
-| 搜索目录 | 可安装页左上角搜索框（名称 / 描述） |
-| 隐藏已安装 | 可安装页工具行勾选框 |
+| 刷新 | 右上角刷新按钮或 `F5`（按当前页签执行对应刷新） |
+| 切换页签 | `Ctrl+1` ~ `Ctrl+4`（已安装 / 可安装 / 配置与日志 / 修复） |
+| 搜索过滤 | `Ctrl+F` 聚焦当前页搜索框（120ms 防抖）；`Esc` 关闭弹窗或清空搜索 |
+| 拖拽安装 / 恢复 | 将 `.qlplugin` 或备份 `.zip` 直接拖入管理面板 |
+| 调节分栏 | 在「配置与日志」页签拖拽左右分栏之间的 `GridSplitter` |
 | 主题切换 | 右上角主题按钮（跟随 QuickLook） |
 
 ### 从源码构建
@@ -61,6 +61,7 @@
 ```powershell
 dotnet build -c Release
 powershell -ExecutionPolicy Bypass -File Scripts/build.ps1
+powershell -STA -ExecutionPolicy Bypass -File Scripts/test-cli.ps1 -VerifyFeatures
 ```
 
 产出 `QuickLook.Plugin.PluginManager.qlplugin`。
@@ -69,13 +70,13 @@ powershell -ExecutionPolicy Bypass -File Scripts/build.ps1
 
 ```
 ├── Plugin.cs                       # IViewer 入口（Priority 100，只接管数据根目录路径）
-├── PluginManagerPanel.xaml(.cs)    # 四页签管理面板（已安装 / 可安装 / 配置日志 / 修复）
+├── PluginManagerPanel.xaml(.cs)    # 四页签管理面板（单行工具栏、GridSplitter 分栏、无闪烁刷新）
 ├── Models/                         # PluginInfo / CatalogEntry 等数据模型
-├── Services/                       # 扫描、Wiki 目录、GitHub 下载、配置日志、修复
+├── Services/                       # 扫描、Wiki 目录、GitHub 温和检测/镜像下载、热更新、SHA-256 备份、配置日志、修复
 ├── Localization/                   # Loc / LocExtension 双语机制
 ├── Translations.config             # 中英文文案
 ├── Samples/（无）                   # 管理插件不带素材
-└── Scripts/                        # build.ps1 / pack-zip.ps1 / update-version.ps1
+└── Scripts/                        # build.ps1 / pack-zip.ps1 / update-version.ps1 / test-cli.ps1
 ```
 
 ## English
@@ -87,14 +88,11 @@ own data folder.
 
 ### Features
 
-- See installed user and built-in plugins, with versions and status
-- Safely uninstall user plugins (finished by QuickLook on the next start)
-- Browse the QuickLook Wiki catalog (active and legacy plugins)
-- Install or update from GitHub releases, with package validation and official
-  installer handoff
-- Read `QuickLook.config`, plugin configs and `QuickLook.Exception.log`
-- Repair actions: open plugin folder, restart QuickLook, clean leftovers,
-  unblock downloaded files
+- **Installed plugin management**: segmented sub-tabs (`All` / `User plugins` / `Built-in`), live search, `Updates only` filter, one-click hot-update (backs up the old folder and swaps on QuickLook restart), `Update all`, and safe uninstall
+- **Catalog & gentle update checks**: browse the QuickLook Wiki catalog (`Active` / `Legacy` segmented switch + 15-minute local cache); sequential update checks with 200ms pacing, preferring lightweight `github.com/{slug}/releases/latest` redirects to avoid exhausting the 60/hr API limit, with `ghfast.top` / `gh-proxy.com` mirror fallback and `.qlplugin` drag-and-drop install
+- **Config & Logs**: resizable split pane with a draggable `GridSplitter`, quick-open cards for useful folders (`QuickLook.Plugin`, `QuickLook`, `PluginManager`), `QuickLook.config` / `QuickLook.Exception.log` / `manager.log` viewer, and `Only errors` filter
+- **Backup, restore & repair**: export configs and user plugins to a `.zip` with a `SHA-256` manifest; verify imports per file and review `New` / `Conflict` / `Identical` diffs with selective checkboxes; built-in network diagnostics (DNS / TCP 443 / HTTPS), copy diagnostics, leftover cleanup, and unblock files
+- **Data usage bar & shortcuts**: header usage bar showing DataRoot size and plugin vs. config/cache breakdown, plus `F5`, `Ctrl+F`, `Ctrl+1..4`, and `Esc`
 
 ### Usage
 
@@ -102,9 +100,7 @@ own data folder.
 2. Select the folder (or any file inside it) and press Space.
 3. The plugin manager opens.
 
-Installing a plugin downloads the `.qlplugin` to a temporary folder and shows
-how to finish with QuickLook's official installer. Restart QuickLook after
-installing or uninstalling.
+Use one-click hot-update or drag a `.qlplugin` / backup `.zip` directly onto the window to verify, back up, replace, and restart QuickLook automatically.
 
 ### Installation
 
@@ -126,10 +122,11 @@ Configuration and log previews are read-only. The separate Clear Log action trun
 
 | Action | How |
 |--------|-----|
-| Refresh | Top-right refresh button (acts on the active tab) |
-| Check updates | Per-row check button on the Installed tab |
-| Search catalog | Search box at the left of the Available tab toolbar |
-| Hide installed | Checkbox on the Available tab toolbar |
+| Refresh | Top-right refresh button or `F5` (acts on the active tab) |
+| Switch tabs | `Ctrl+1` ~ `Ctrl+4` (`Installed` / `Available` / `Config & Logs` / `Repair`) |
+| Search & filter | `Ctrl+F` focuses the active tab's search box (120ms debounce); `Esc` closes overlays or clears search |
+| Drag & drop | Drop a `.qlplugin` or backup `.zip` onto the panel to install or restore |
+| Resize split pane | Drag the `GridSplitter` between the file list and preview on `Config & Logs` |
 | Theme switch | Top-right theme button (follows QuickLook) |
 
 ### Build from source
@@ -137,6 +134,7 @@ Configuration and log previews are read-only. The separate Clear Log action trun
 ```powershell
 dotnet build -c Release
 powershell -ExecutionPolicy Bypass -File Scripts/build.ps1
+powershell -STA -ExecutionPolicy Bypass -File Scripts/test-cli.ps1 -VerifyFeatures
 ```
 
 The package is `QuickLook.Plugin.PluginManager.qlplugin`.
@@ -145,12 +143,12 @@ The package is `QuickLook.Plugin.PluginManager.qlplugin`.
 
 ```
 ├── Plugin.cs                       # IViewer entry (Priority 100, data-root paths only)
-├── PluginManagerPanel.xaml(.cs)    # Four-tab management panel
+├── PluginManagerPanel.xaml(.cs)    # Four-tab management panel (single-row toolbars, GridSplitter, flicker-free refresh)
 ├── Models/                         # PluginInfo / CatalogEntry models
-├── Services/                       # Scan, Wiki catalog, GitHub download, config/log, repair
+├── Services/                       # Scan, Wiki catalog, gentle GitHub checks/mirrors, hot-update, SHA-256 backup, config/log, repair
 ├── Localization/                   # Loc / LocExtension bilingual mechanism
 ├── Translations.config             # Chinese/English strings
-└── Scripts/                        # build.ps1 / pack-zip.ps1 / update-version.ps1
+└── Scripts/                        # build.ps1 / pack-zip.ps1 / update-version.ps1 / test-cli.ps1
 ```
 
 ## Changelog

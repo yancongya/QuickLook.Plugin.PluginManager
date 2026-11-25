@@ -25,54 +25,176 @@ namespace QuickLook.Plugin.PluginManager.Services
     public sealed class GitHubReleaseService
     {
         private static readonly HttpClient Http = HttpHelper.CreateClient(TimeSpan.FromSeconds(30));
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, CachedRelease> Cache
+            = new System.Collections.Concurrent.ConcurrentDictionary<string, CachedRelease>(StringComparer.OrdinalIgnoreCase);
+        private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(15);
+        private static bool _diskLoaded;
+        private static readonly object DiskLock = new object();
 
-        public async Task<GitHubRelease> GetLatestAsync(string repoUrl, CancellationToken cancellationToken)
+        private sealed class CachedRelease
+        {
+            public GitHubRelease Release { get; set; }
+            public DateTime CachedAtUtc { get; set; }
+        }
+
+        private static string DiskCachePath
+        {
+            get
+            {
+                var root = DataRootResolver.DataRoot;
+                if (string.IsNullOrWhiteSpace(root))
+                    root = Path.Combine(Path.GetTempPath(), "QuickLook.PluginManager");
+                return Path.Combine(root, "PluginManager", "release-cache.json");
+            }
+        }
+
+        private static void EnsureDiskCacheLoaded()
+        {
+            if (_diskLoaded) return;
+            lock (DiskLock)
+            {
+                if (_diskLoaded) return;
+                _diskLoaded = true;
+                try
+                {
+                    if (!File.Exists(DiskCachePath)) return;
+                    var json = File.ReadAllText(DiskCachePath, System.Text.Encoding.UTF8);
+                    var dict = Newtonsoft.Json.JsonConvert.DeserializeObject<Dictionary<string, CachedRelease>>(json);
+                    if (dict == null) return;
+                    var now = DateTime.UtcNow;
+                    foreach (var kv in dict)
+                    {
+                        if (kv.Value != null && now - kv.Value.CachedAtUtc < CacheTtl)
+                            Cache[kv.Key] = kv.Value;
+                    }
+                }
+                catch { }
+            }
+        }
+
+        private static void SaveDiskCache()
+        {
+            try
+            {
+                var dir = Path.GetDirectoryName(DiskCachePath);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                var snapshot = Cache.ToDictionary(k => k.Key, v => v.Value, StringComparer.OrdinalIgnoreCase);
+                File.WriteAllText(DiskCachePath, Newtonsoft.Json.JsonConvert.SerializeObject(snapshot), new System.Text.UTF8Encoding(false));
+            }
+            catch { }
+        }
+
+        /// <summary>
+        /// 轻量检查最新版本：优先走 github.com Web 跳转，不消耗 api.github.com 60次/小时配额。
+        /// </summary>
+        public async Task<GitHubRelease> CheckLatestTagAsync(string repoUrl, CancellationToken cancellationToken, bool forceRefresh = false)
         {
             var slug = ParseRepoSlug(repoUrl);
             if (string.IsNullOrWhiteSpace(slug))
                 throw new GitHubApiException("Not a GitHub repository URL.");
 
-            var apiUrl = "https://api.github.com/repos/" + slug + "/releases/latest";
-            using (var request = new HttpRequestMessage(HttpMethod.Get, apiUrl))
+            EnsureDiskCacheLoaded();
+            if (!forceRefresh && Cache.TryGetValue(slug, out var hit)
+                && DateTime.UtcNow - hit.CachedAtUtc < CacheTtl)
+                return hit.Release;
+
+            var webRel = await GetLatestViaWebAsync(slug, includeAssets: false, cancellationToken).ConfigureAwait(false);
+            if (webRel != null)
             {
-                request.Headers.TryAddWithoutValidation("Accept", "application/vnd.github+json");
-                request.Headers.TryAddWithoutValidation("X-GitHub-Api-Version", "2022-11-28");
-                using (var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead,
-                           cancellationToken).ConfigureAwait(false))
+                Cache[slug] = new CachedRelease { Release = webRel, CachedAtUtc = DateTime.UtcNow };
+                SaveDiskCache();
+                return webRel;
+            }
+
+            return await GetLatestAsync(repoUrl, cancellationToken, forceRefresh).ConfigureAwait(false);
+        }
+
+        public async Task<GitHubRelease> GetLatestAsync(string repoUrl, CancellationToken cancellationToken, bool forceRefresh = false)
+        {
+            var slug = ParseRepoSlug(repoUrl);
+            if (string.IsNullOrWhiteSpace(slug))
+                throw new GitHubApiException("Not a GitHub repository URL.");
+
+            EnsureDiskCacheLoaded();
+            if (!forceRefresh && Cache.TryGetValue(slug, out var hit)
+                && DateTime.UtcNow - hit.CachedAtUtc < CacheTtl
+                && (hit.Release == null || hit.Release.Assets.Count > 0 || string.IsNullOrEmpty(hit.Release.TagName)))
+                return hit.Release;
+
+            var apiUrl = "https://api.github.com/repos/" + slug + "/releases/latest";
+            try
+            {
+                using (var request = new HttpRequestMessage(HttpMethod.Get, apiUrl))
                 {
-                    if (IsRateLimited(response))
-                        throw new GitHubApiException("GitHub API rate limit reached.", true);
-                    if (response.StatusCode == HttpStatusCode.NotFound)
-                        throw new GitHubApiException("This repository has no published release.");
-                    response.EnsureSuccessStatusCode();
-
-                    var json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                    var root = JObject.Parse(json);
-                    var release = new GitHubRelease
+                    request.Headers.TryAddWithoutValidation("Accept", "application/vnd.github+json");
+                    request.Headers.TryAddWithoutValidation("X-GitHub-Api-Version", "2022-11-28");
+                    using (var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead,
+                               cancellationToken).ConfigureAwait(false))
                     {
-                        TagName = (string)root["tag_name"],
-                        HtmlUrl = (string)root["html_url"]
-                    };
-
-                    var assets = root["assets"] as JArray;
-                    if (assets != null)
-                    {
-                        foreach (var item in assets.OfType<JObject>())
+                        if (IsRateLimited(response))
                         {
-                            var name = (string)item["name"];
-                            var url = (string)item["browser_download_url"];
-                            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(url)) continue;
-                            release.Assets.Add(new ReleaseAsset
+                            var fallback = await GetLatestViaWebAsync(slug, includeAssets: true, cancellationToken).ConfigureAwait(false);
+                            if (fallback != null)
                             {
-                                Name = name,
-                                DownloadUrl = url,
-                                Size = item["size"] != null ? (long)item["size"] : 0,
-                                Digest = (string)item["digest"]
-                            });
+                                Cache[slug] = new CachedRelease { Release = fallback, CachedAtUtc = DateTime.UtcNow };
+                                SaveDiskCache();
+                                return fallback;
+                            }
+                            throw new GitHubApiException("GitHub API rate limit reached.", true);
                         }
+                        if (response.StatusCode == HttpStatusCode.NotFound)
+                            throw new GitHubApiException("This repository has no published release.");
+                        response.EnsureSuccessStatusCode();
+
+                        var json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                        var root = JObject.Parse(json);
+                        var release = new GitHubRelease
+                        {
+                            TagName = (string)root["tag_name"],
+                            HtmlUrl = (string)root["html_url"]
+                        };
+
+                        var assets = root["assets"] as JArray;
+                        if (assets != null)
+                        {
+                            foreach (var item in assets.OfType<JObject>())
+                            {
+                                var name = (string)item["name"];
+                                var url = (string)item["browser_download_url"];
+                                if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(url)) continue;
+                                release.Assets.Add(new ReleaseAsset
+                                {
+                                    Name = name,
+                                    DownloadUrl = url,
+                                    Size = item["size"] != null ? (long)item["size"] : 0,
+                                    Digest = (string)item["digest"]
+                                });
+                            }
+                        }
+                        Cache[slug] = new CachedRelease { Release = release, CachedAtUtc = DateTime.UtcNow };
+                        SaveDiskCache();
+                        return release;
                     }
-                    return release;
                 }
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (GitHubApiException)
+            {
+                throw;
+            }
+            catch
+            {
+                var fallback = await GetLatestViaWebAsync(slug, includeAssets: true, cancellationToken).ConfigureAwait(false);
+                if (fallback != null)
+                {
+                    Cache[slug] = new CachedRelease { Release = fallback, CachedAtUtc = DateTime.UtcNow };
+                    SaveDiskCache();
+                    return fallback;
+                }
+                throw;
             }
         }
 
@@ -168,44 +290,79 @@ namespace QuickLook.Plugin.PluginManager.Services
                 }
             }
 
-            using (var request = new HttpRequestMessage(HttpMethod.Get, asset.DownloadUrl))
-            using (var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead,
-                       cancellationToken).ConfigureAwait(false))
+            var downloadUrls = new List<string> { asset.DownloadUrl };
+            if (asset.DownloadUrl.StartsWith("https://github.com/", StringComparison.OrdinalIgnoreCase))
             {
-                if (IsRateLimited(response))
-                    throw new GitHubApiException("GitHub download rate limit reached.", true);
-                response.EnsureSuccessStatusCode();
+                downloadUrls.Add("https://ghfast.top/" + asset.DownloadUrl);
+                downloadUrls.Add("https://gh-proxy.com/" + asset.DownloadUrl);
+            }
 
-                var total = response.Content.Headers.ContentLength ?? asset.Size;
-                if (total > 200L * 1024 * 1024)
-                    throw new GitHubApiException("Asset is larger than 200 MB.");
-
+            Exception lastErr = null;
+            foreach (var url in downloadUrls)
+            {
                 try
                 {
-                    using (var input = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
-                    using (var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    using (var request = new HttpRequestMessage(HttpMethod.Get, url))
+                    using (var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead,
+                               cancellationToken).ConfigureAwait(false))
                     {
-                        var buffer = new byte[81920];
-                        long readTotal = 0;
-                        int read;
-                        while ((read = await input.ReadAsync(buffer, 0, buffer.Length, cancellationToken)
-                                   .ConfigureAwait(false)) > 0)
+                        if (IsRateLimited(response))
+                            throw new GitHubApiException("GitHub download rate limit reached.", true);
+                        response.EnsureSuccessStatusCode();
+
+                        var total = response.Content.Headers.ContentLength ?? asset.Size;
+                        if (total > 200L * 1024 * 1024)
+                            throw new GitHubApiException("Asset is larger than 200 MB.");
+
+                        try
                         {
-                            await output.WriteAsync(buffer, 0, read, cancellationToken).ConfigureAwait(false);
-                            readTotal += read;
-                            if (readTotal > 200L * 1024 * 1024)
-                                throw new GitHubApiException("Asset is larger than 200 MB.");
-                            if (total > 0 && progress != null)
-                                progress.Report(Math.Min(100.0, readTotal * 100.0 / total));
+                            using (var input = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
+                            using (var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                            {
+                                var buffer = new byte[81920];
+                                long readTotal = 0;
+                                int read;
+                                while ((read = await input.ReadAsync(buffer, 0, buffer.Length, cancellationToken)
+                                           .ConfigureAwait(false)) > 0)
+                                {
+                                    await output.WriteAsync(buffer, 0, read, cancellationToken).ConfigureAwait(false);
+                                    readTotal += read;
+                                    if (readTotal > 200L * 1024 * 1024)
+                                        throw new GitHubApiException("Asset is larger than 200 MB.");
+                                    if (total > 0 && progress != null)
+                                        progress.Report(Math.Min(100.0, readTotal * 100.0 / total));
+                                }
+                            }
+                        }
+                        catch
+                        {
+                            TryDelete(target);
+                            throw;
                         }
                     }
+
+                    lastErr = null;
+                    break;
                 }
-                catch
+                catch (OperationCanceledException)
                 {
                     TryDelete(target);
                     throw;
                 }
+                catch (GitHubApiException)
+                {
+                    TryDelete(target);
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    TryDelete(target);
+                    Log("Download fail " + url + " -> " + HttpHelper.Describe(ex));
+                    lastErr = ex;
+                }
             }
+
+            if (lastErr != null) throw lastErr;
 
             if (!SafeArchive.VerifySha256(target, asset.Digest))
             {
@@ -215,6 +372,127 @@ namespace QuickLook.Plugin.PluginManager.Services
 
             if (progress != null) progress.Report(100.0);
             return target;
+        }
+
+        private static void Log(string message)
+        {
+            try
+            {
+                var root = DataRootResolver.DataRoot;
+                if (string.IsNullOrWhiteSpace(root))
+                    root = Path.Combine(Path.GetTempPath(), "QuickLook.PluginManager");
+                var path = Path.Combine(root, "PluginManager", "manager.log");
+                var dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                if (File.Exists(path) && new FileInfo(path).Length > 512 * 1024)
+                    File.WriteAllText(path, "", new System.Text.UTF8Encoding(false));
+                File.AppendAllText(path, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + message + Environment.NewLine,
+                    new System.Text.UTF8Encoding(false));
+            }
+            catch { }
+        }
+
+        private static async Task<GitHubRelease> GetLatestViaWebAsync(string slug, bool includeAssets, CancellationToken cancellationToken)
+        {
+            var webLatestUrls = new[]
+            {
+                "https://github.com/" + slug + "/releases/latest",
+                "https://ghfast.top/https://github.com/" + slug + "/releases/latest",
+                "https://gh-proxy.com/https://github.com/" + slug + "/releases/latest"
+            };
+
+            foreach (var latestUrl in webLatestUrls)
+            {
+                try
+                {
+                    string finalUri = null;
+                    using (var req = new HttpRequestMessage(HttpMethod.Get, latestUrl))
+                    using (var resp = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false))
+                    {
+                        if (!resp.IsSuccessStatusCode)
+                        {
+                            Log("WebLatest HTTP " + (int)resp.StatusCode + " " + latestUrl);
+                            continue;
+                        }
+                        finalUri = resp.RequestMessage?.RequestUri?.ToString();
+                    }
+
+                    if (string.IsNullOrWhiteSpace(finalUri)) continue;
+                    var marker = "/releases/tag/";
+                    var idx = finalUri.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+                    if (idx < 0)
+                    {
+                        Log("WebLatest no tag (no release): " + finalUri);
+                        return new GitHubRelease { TagName = "", HtmlUrl = finalUri };
+                    }
+
+                    var tag = Uri.UnescapeDataString(finalUri.Substring(idx + marker.Length).Split('?', '#')[0].Trim('/'));
+                    if (string.IsNullOrWhiteSpace(tag)) continue;
+
+                    var release = new GitHubRelease
+                    {
+                        TagName = tag,
+                        HtmlUrl = "https://github.com/" + slug + "/releases/tag/" + Uri.EscapeDataString(tag)
+                    };
+
+                    if (includeAssets)
+                    {
+                        var assetsUrls = new[]
+                        {
+                            "https://github.com/" + slug + "/releases/expanded_assets/" + Uri.EscapeDataString(tag),
+                            "https://ghfast.top/https://github.com/" + slug + "/releases/expanded_assets/" + Uri.EscapeDataString(tag),
+                            "https://gh-proxy.com/https://github.com/" + slug + "/releases/expanded_assets/" + Uri.EscapeDataString(tag)
+                        };
+                        foreach (var assetsUrl in assetsUrls)
+                        {
+                            try
+                            {
+                                using (var req2 = new HttpRequestMessage(HttpMethod.Get, assetsUrl))
+                                using (var resp2 = await Http.SendAsync(req2, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false))
+                                {
+                                    if (!resp2.IsSuccessStatusCode) continue;
+                                    var html = await resp2.Content.ReadAsStringAsync().ConfigureAwait(false);
+                                    var matches = System.Text.RegularExpressions.Regex.Matches(
+                                        html,
+                                        @"href=""([^""]*/releases/download/[^""]+\.qlplugin)""",
+                                        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                                    var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                                    foreach (System.Text.RegularExpressions.Match m in matches)
+                                    {
+                                        var relPath = m.Groups[1].Value;
+                                        var dlIdx = relPath.IndexOf("/" + slug + "/releases/download/", StringComparison.OrdinalIgnoreCase);
+                                        var cleanRel = dlIdx >= 0 ? relPath.Substring(dlIdx) : relPath;
+                                        var fullUrl = cleanRel.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+                                            ? cleanRel
+                                            : "https://github.com" + cleanRel;
+                                        if (!seen.Add(fullUrl)) continue;
+                                        var fileName = Path.GetFileName(new Uri(fullUrl).LocalPath);
+                                        release.Assets.Add(new ReleaseAsset
+                                        {
+                                            Name = Uri.UnescapeDataString(fileName),
+                                            DownloadUrl = fullUrl
+                                        });
+                                    }
+                                    if (release.Assets.Count > 0) break;
+                                }
+                            }
+                            catch (OperationCanceledException) { throw; }
+                            catch (Exception ex2)
+                            {
+                                Log("ExpandedAssets fail " + assetsUrl + " -> " + HttpHelper.Describe(ex2));
+                            }
+                        }
+                    }
+
+                    return release;
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex)
+                {
+                    Log("WebLatest fail " + latestUrl + " -> " + HttpHelper.Describe(ex));
+                }
+            }
+            return null;
         }
 
         private static bool IsRateLimited(HttpResponseMessage response)

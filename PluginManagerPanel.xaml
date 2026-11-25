@@ -7,7 +7,10 @@
              Background="{DynamicResource PanelBackground}"
              Foreground="{DynamicResource PanelForeground}"
              FontFamily="Segoe UI"
-             FontSize="13">
+             FontSize="13"
+             AllowDrop="True"
+             Drop="Panel_Drop"
+             PreviewKeyDown="Panel_PreviewKeyDown">
     <UserControl.Resources>
         <SolidColorBrush x:Key="PanelBackground" Color="#202020" />
         <SolidColorBrush x:Key="PanelForeground" Color="#EFEFEF" />
@@ -17,8 +20,8 @@
         <SolidColorBrush x:Key="PanelButton" Color="#343434" />
         <SolidColorBrush x:Key="PanelButtonHover" Color="#424242" />
         <SolidColorBrush x:Key="PanelHover" Color="#2F2F2F" />
-        <SolidColorBrush x:Key="PanelAccent" Color="#4C8BF5" />
-        <SolidColorBrush x:Key="PanelAccentText" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="PanelAccent" Color="#E0E0E0" />
+        <SolidColorBrush x:Key="PanelAccentText" Color="#1A1A1A" />
         <SolidColorBrush x:Key="PanelDanger" Color="#E05A5A" />
         <SolidColorBrush x:Key="PanelWarn" Color="#E0B341" />
         <SolidColorBrush x:Key="PanelWarnBg" Color="#3A3320" />
@@ -102,6 +105,42 @@
             <Setter Property="FontSize" Value="11" />
         </Style>
 
+        <Style x:Key="SubTabRadio" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{DynamicResource PanelSecondary}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource PanelBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Padding" Value="12,5" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PanelHover}" />
+                                <Setter Property="Foreground" Value="{DynamicResource PanelForeground}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PanelButton}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource PanelAccent}" />
+                                <Setter Property="Foreground" Value="{DynamicResource PanelForeground}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="SectionTitle" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource PanelForeground}" />
             <Setter Property="FontSize" Value="14" />
@@ -143,6 +182,123 @@
                 <DataTrigger Binding="{Binding StatusIsWarning}" Value="True">
                     <Setter Property="Foreground" Value="{DynamicResource PanelWarn}" />
                 </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="{DynamicResource PanelCard}" />
+            <Setter Property="Foreground" Value="{DynamicResource PanelForeground}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource PanelForeground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource PanelBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="8,5" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4"
+                                Padding="{TemplateBinding Padding}">
+                            <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource PanelSecondary}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource PanelAccent}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{DynamicResource PanelForeground}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent">
+                            <Border x:Name="Box" Width="15" Height="15" CornerRadius="3"
+                                    Background="{DynamicResource PanelCard}"
+                                    BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1"
+                                    Margin="0,0,7,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="Check" Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                           FontSize="10" Foreground="{DynamicResource PanelAccentText}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Visibility="Collapsed" />
+                            </Border>
+                            <ContentPresenter VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource PanelAccent}" />
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource PanelAccent}" />
+                                <Setter TargetName="Check" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource PanelSecondary}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="7" />
+            <Setter Property="MinWidth" Value="7" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid Background="Transparent">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                <Track.Thumb>
+                                    <Thumb>
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border Background="#44888888" CornerRadius="3" Margin="1,2" />
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="Orientation" Value="Horizontal">
+                    <Setter Property="Width" Value="Auto" />
+                    <Setter Property="Height" Value="7" />
+                    <Setter Property="MinHeight" Value="7" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ScrollBar">
+                                <Grid Background="Transparent">
+                                    <Track x:Name="PART_Track" IsDirectionReversed="False">
+                                        <Track.Thumb>
+                                            <Thumb>
+                                                <Thumb.Template>
+                                                    <ControlTemplate TargetType="Thumb">
+                                                        <Border Background="#44888888" CornerRadius="3" Margin="2,1" />
+                                                    </ControlTemplate>
+                                                </Thumb.Template>
+                                            </Thumb>
+                                        </Track.Thumb>
+                                    </Track>
+                                </Grid>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Trigger>
             </Style.Triggers>
         </Style>
 
@@ -263,12 +419,26 @@
             </Grid.ColumnDefinitions>
             <StackPanel>
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="{loc:Loc Key=Title}" FontSize="19" FontWeight="SemiBold" />
+                    <TextBlock Text="QuickLook" FontSize="19" FontWeight="SemiBold" />
                     <TextBlock x:Name="SelfVersionText" Style="{StaticResource MutedText}"
                                Margin="8,4,0,0" VerticalAlignment="Center" />
                 </StackPanel>
                 <TextBlock x:Name="DataRootText" Style="{StaticResource MutedText}" Margin="0,3,0,0"
                            TextTrimming="CharacterEllipsis" />
+                <StackPanel x:Name="DataUsagePanel" Orientation="Horizontal" Margin="0,3,0,0" Visibility="Collapsed">
+                    <Grid Width="90" Height="4" VerticalAlignment="Center" Margin="0,0,8,0">
+                        <Border Background="{DynamicResource PanelBorder}" CornerRadius="2" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition x:Name="UsageColPlugin" Width="7*" />
+                                <ColumnDefinition x:Name="UsageColOther" Width="3*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" Background="{DynamicResource PanelAccent}" CornerRadius="2,0,0,2" />
+                            <Border Grid.Column="1" Background="#55888888" CornerRadius="0,2,2,0" />
+                        </Grid>
+                    </Grid>
+                    <TextBlock x:Name="DataUsageText" Style="{StaticResource MutedText}" />
+                </StackPanel>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button x:Name="ThemeButton" Click="ThemeToggle_Click" Style="{StaticResource IconButton}"
@@ -303,13 +473,80 @@
                 <Grid Margin="0,6,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
                     <Grid Grid.Row="0" Margin="2,0,2,8">
-                        <TextBlock x:Name="InstalledCount" Style="{StaticResource MutedText}"
-                                   VerticalAlignment="Center" />
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                            <RadioButton x:Name="InstTabAll" GroupName="InstalledSubTab" IsChecked="True"
+                                         Style="{StaticResource SubTabRadio}"
+                                         Checked="InstalledSubTab_Changed" Margin="0,0,6,0"
+                                         Content="{loc:Loc Key=SubTab_All}" />
+                            <RadioButton x:Name="InstTabUser" GroupName="InstalledSubTab"
+                                         Style="{StaticResource SubTabRadio}"
+                                         Checked="InstalledSubTab_Changed" Margin="0,0,6,0"
+                                         Content="{loc:Loc Key=SubTab_User}" />
+                            <RadioButton x:Name="InstTabBuiltIn" GroupName="InstalledSubTab"
+                                         Style="{StaticResource SubTabRadio}"
+                                         Checked="InstalledSubTab_Changed" Margin="0"
+                                         Content="{loc:Loc Key=SubTab_BuiltIn}" />
+                        </StackPanel>
+                        <Grid Grid.Column="1" VerticalAlignment="Center" MaxWidth="280" HorizontalAlignment="Left" MinWidth="160">
+                            <TextBox x:Name="InstalledSearch" Padding="8,4"
+                                     Background="{DynamicResource PanelCard}"
+                                     Foreground="{DynamicResource PanelForeground}"
+                                     CaretBrush="{DynamicResource PanelForeground}"
+                                     BorderBrush="{DynamicResource PanelBorder}"
+                                     VerticalContentAlignment="Center"
+                                     TextChanged="InstalledSearch_TextChanged" />
+                            <TextBlock Margin="10,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                       Text="{loc:Loc Key=Installed_Search}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Text, ElementName=InstalledSearch}" Value="">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock x:Name="InstalledCount" Style="{StaticResource MutedText}"
+                                       VerticalAlignment="Center" Margin="8,0,10,0" />
+                            <CheckBox x:Name="FilterUpdatesCheck" Checked="FilterUpdates_Changed" Unchecked="FilterUpdates_Changed"
+                                      VerticalAlignment="Center" Margin="0,0,10,0"
+                                      Foreground="{DynamicResource PanelForeground}">
+                                <TextBlock Text="{loc:Loc Key=Btn_FilterUpdates}" FontSize="12" />
+                            </CheckBox>
+                            <Button Click="CheckAllUpdates_Click" Style="{StaticResource ToolButton}" Padding="10,4"
+                                    ToolTip="{loc:Loc Key=Btn_CheckAllUpdates}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE895;" Style="{StaticResource Glyph}" FontSize="12" Margin="0,0,5,0" />
+                                    <TextBlock Text="{loc:Loc Key=Btn_CheckAllUpdates}" FontSize="12" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="BtnUpdateAll" Click="UpdateAll_Click" Style="{StaticResource AccentButton}"
+                                    Visibility="Collapsed" Margin="0" Padding="10,4"
+                                    ToolTip="{loc:Loc Key=Btn_UpdateAll}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE896;" Style="{StaticResource Glyph}" FontSize="12" Margin="0,0,5,0" />
+                                    <TextBlock Text="{loc:Loc Key=Btn_UpdateAll}" FontSize="12" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
                     </Grid>
-                    <ListView x:Name="InstalledList" Grid.Row="1" Background="Transparent" BorderThickness="0"
+                    <TextBlock x:Name="InstalledEmpty" Grid.Row="1" Text="{loc:Loc Key=Installed_FilterEmpty}"
+                               Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="2,0,2,8"
+                               Visibility="Collapsed" />
+                    <ListView x:Name="InstalledList" Grid.Row="2" Background="Transparent" BorderThickness="0"
                               Foreground="{DynamicResource PanelForeground}"
                               ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                               ScrollViewer.VerticalScrollBarVisibility="Auto">
@@ -357,14 +594,7 @@
                             </Style>
                         </ListView.ItemContainerStyle>
                         <ListView.GroupStyle>
-                            <GroupStyle HidesIfEmpty="True">
-                                <GroupStyle.HeaderTemplate>
-                                    <DataTemplate>
-                                        <TextBlock Text="{Binding Name}" Style="{StaticResource SectionTitle}"
-                                                   Margin="2,14,0,6" />
-                                    </DataTemplate>
-                                </GroupStyle.HeaderTemplate>
-                            </GroupStyle>
+                            <GroupStyle HidesIfEmpty="True" />
                         </ListView.GroupStyle>
                         <ListView.ItemTemplate>
                             <DataTemplate>
@@ -421,7 +651,7 @@
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding HasUpdate}" Value="True">
                                                                 <Setter Property="Text" Value="{Binding UpdateVersionText}" />
-                                                                <Setter Property="Foreground" Value="{DynamicResource PanelAccent}" />
+                                                                <Setter Property="Foreground" Value="{DynamicResource PanelSuccess}" />
                                                                 <Setter Property="FontWeight" Value="SemiBold" />
                                                             </DataTrigger>
                                                         </Style.Triggers>
@@ -434,9 +664,13 @@
                                             <Border Style="{StaticResource StatusPill}">
                                                 <TextBlock Text="{Binding StatusText}" Style="{StaticResource StatusPillText}" />
                                             </Border>
+                                            <Border Style="{StaticResource Pill}"
+                                                    Visibility="{Binding FolderSizeText, Converter={StaticResource BoolToVis}, FallbackValue=Visible}">
+                                                <TextBlock Text="{Binding FolderSizeText}" Style="{StaticResource PillText}" />
+                                            </Border>
                                             <TextBlock Text="{Binding Description}" Style="{StaticResource MutedText}"
                                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                                       MaxWidth="360" />
+                                                       MaxWidth="340" />
                                         </WrapPanel>
                                     </StackPanel>
                                 </Border>
@@ -460,12 +694,23 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <Grid Grid.Row="0" Margin="0,0,2,2">
+                    <Grid Grid.Row="0" Margin="2,0,2,8">
                         <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <Grid VerticalAlignment="Center" Width="400" HorizontalAlignment="Left" Margin="2,0,0,0">
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                            <RadioButton x:Name="AvailTabActive" GroupName="AvailableSubTab" IsChecked="True"
+                                         Style="{StaticResource SubTabRadio}"
+                                         Checked="AvailableSubTab_Changed" Margin="0,0,6,0"
+                                         Content="{loc:Loc Key=SubTab_Active}" />
+                            <RadioButton x:Name="AvailTabLegacy" GroupName="AvailableSubTab"
+                                         Style="{StaticResource SubTabRadio}"
+                                         Checked="AvailableSubTab_Changed" Margin="0"
+                                         Content="{loc:Loc Key=SubTab_Legacy}" />
+                        </StackPanel>
+                        <Grid Grid.Column="1" VerticalAlignment="Center" MaxWidth="320" HorizontalAlignment="Left" MinWidth="180">
                             <TextBox x:Name="AvailableSearch" Padding="8,4"
                                      Background="{DynamicResource PanelCard}"
                                      Foreground="{DynamicResource PanelForeground}"
@@ -489,7 +734,7 @@
                                 </TextBlock.Style>
                             </TextBlock>
                         </Grid>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right"
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right"
                                     VerticalAlignment="Center">
                             <Button Click="OpenWiki_Click" Style="{StaticResource SmallIconButton}"
                                     ToolTip="{loc:Loc Key=Btn_OpenWiki}">
@@ -497,12 +742,12 @@
                             </Button>
                             <CheckBox IsChecked="True" Checked="HideInstalled_Changed"
                                       Unchecked="HideInstalled_Changed"
-                                      VerticalAlignment="Center" Margin="10,0,0,0"
+                                      VerticalAlignment="Center" Margin="8,0,0,0"
                                       Foreground="{DynamicResource PanelForeground}">
                                 <TextBlock Text="{loc:Loc Key=Btn_HideInstalled}" FontSize="12" />
                             </CheckBox>
                             <TextBlock Style="{StaticResource MutedText}" VerticalAlignment="Center"
-                                       TextTrimming="CharacterEllipsis" MaxWidth="240" Margin="12,0,0,0"
+                                       TextTrimming="CharacterEllipsis" MaxWidth="190" Margin="10,0,0,0"
                                        Text="{Binding Text, Source={x:Static local:PluginManagerPanel.CatalogHint}}" />
                         </StackPanel>
                     </Grid>
@@ -512,19 +757,7 @@
                     <ListBox x:Name="AvailableList" Grid.Row="2" Style="{StaticResource PlainList}"
                              ItemContainerStyle="{StaticResource PlainItem}">
                         <ListBox.GroupStyle>
-                            <GroupStyle HidesIfEmpty="True">
-                                <GroupStyle.HeaderTemplate>
-                                    <DataTemplate>
-                                        <TextBlock Text="{Binding Name}" Style="{StaticResource SectionTitle}"
-                                                   Margin="2,4,0,4" />
-                                    </DataTemplate>
-                                </GroupStyle.HeaderTemplate>
-                                <GroupStyle.Panel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Orientation="Vertical" />
-                                    </ItemsPanelTemplate>
-                                </GroupStyle.Panel>
-                            </GroupStyle>
+                            <GroupStyle HidesIfEmpty="True" />
                         </ListBox.GroupStyle>
                         <ListBox.ItemTemplate>
                             <DataTemplate>
@@ -598,24 +831,46 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <TextBlock Grid.Row="0" Text="{loc:Loc Key=Config_Hint}" Style="{StaticResource MutedText}"
-                               TextWrapping="Wrap" Margin="2,0,2,8" />
+                    <Grid Grid.Row="0" Margin="2,0,2,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{loc:Loc Key=Config_Hint}" Style="{StaticResource MutedText}"
+                                   TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <CheckBox x:Name="ChkOnlyErrors" Checked="ChkOnlyErrors_Changed" Unchecked="ChkOnlyErrors_Changed"
+                                      VerticalAlignment="Center" Margin="0,0,10,0"
+                                      Foreground="{DynamicResource PanelForeground}">
+                                <TextBlock Text="{loc:Loc Key=Chk_OnlyErrors}" FontSize="12" />
+                            </CheckBox>
+                            <Button Click="CopyDiagnostics_Click" Style="{StaticResource ToolButton}" Margin="0" Padding="10,4">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE8C8;" Style="{StaticResource Glyph}" FontSize="12" Margin="0,0,5,0" />
+                                    <TextBlock Text="{loc:Loc Key=Btn_CopyDiag}" FontSize="12" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
                     <Grid Grid.Row="1">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                        </Grid.RowDefinitions>
-                        <ItemsControl x:Name="ConfigCards" Grid.Row="0" SizeChanged="ConfigCards_SizeChanged">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <UniformGrid Columns="3" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Padding="12,10" MinWidth="200"
-                                            Margin="0,0,8,8" Cursor="Hand"
-                                            MouseLeftButtonUp="ConfigCard_Click" Tag="{Binding}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="340" MinWidth="240" MaxWidth="560" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" MinWidth="260" />
+                        </Grid.ColumnDefinitions>
+                        <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                      Margin="0,0,2,0">
+                            <ItemsControl x:Name="ConfigCards">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Vertical" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Padding="11,9"
+                                                Margin="0,0,0,8" Cursor="Hand"
+                                                MouseLeftButtonUp="ConfigCard_Click" Tag="{Binding}">
                                         <Border.Style>
                                             <Style TargetType="Border" BasedOn="{StaticResource Card}">
                                                 <Setter Property="BorderBrush" Value="{DynamicResource PanelBorder}" />
@@ -655,6 +910,9 @@
                                                                         <Setter Property="Text" Value="{loc:Loc Key=Config_PillLog}" />
                                                                         <Setter Property="Foreground" Value="{DynamicResource PanelWarn}" />
                                                                     </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding IsDirectory}" Value="True">
+                                                                        <Setter Property="Text" Value="{loc:Loc Key=Config_PillDir}" />
+                                                                    </DataTrigger>
                                                                 </Style.Triggers>
                                                             </Style>
                                                         </TextBlock.Style>
@@ -688,7 +946,21 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <TextBox x:Name="ConfigText" Grid.Row="1" Margin="0,4,0,0" IsReadOnly="True"
+                        </ScrollViewer>
+                        <GridSplitter Grid.Column="1" Width="8" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                      Background="Transparent" Cursor="SizeWE" ShowsPreview="False">
+                            <GridSplitter.Template>
+                                <ControlTemplate TargetType="GridSplitter">
+                                    <Border Background="Transparent">
+                                        <Border Width="2" Height="36" CornerRadius="1"
+                                                Background="{DynamicResource PanelBorder}"
+                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                </ControlTemplate>
+                            </GridSplitter.Template>
+                        </GridSplitter>
+                        <TextBox x:Name="ConfigText" Grid.Column="2" IsReadOnly="True"
+                                 VerticalContentAlignment="Top"
                                  AcceptsReturn="True" TextWrapping="NoWrap" FontFamily="Consolas" FontSize="12"
                                  Background="{DynamicResource PanelCard}"
                                  Foreground="{DynamicResource PanelForeground}"
@@ -706,7 +978,8 @@
                         <TextBlock Text="{loc:Loc Key=Tab_Repair}" />
                     </StackPanel>
                 </TabItem.Header>
-                <Border Grid.Row="0" Style="{StaticResource Card}" Margin="0,6,0,0" Padding="0">
+                <ScrollViewer Margin="0,6,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <Border Style="{StaticResource Card}" Padding="0" Margin="0,0,0,8">
                     <StackPanel>
                         <Grid Style="{StaticResource HoverRow}" Margin="14,11">
                             <Grid.ColumnDefinitions>
@@ -796,8 +1069,49 @@
                                 <TextBlock Text="&#xE968;" Style="{StaticResource Glyph}" />
                             </Button>
                         </Grid>
+                        <Border Height="1" Background="{DynamicResource PanelBorder}" />
+
+                        <Grid Style="{StaticResource HoverRow}" Margin="14,11">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{loc:Loc Key=Repair_BackupExport}" FontWeight="SemiBold" />
+                                <TextBlock Text="{loc:Loc Key=Repair_BackupExport_Desc}" Style="{StaticResource MutedText}"
+                                           TextWrapping="Wrap" Margin="0,3,12,0" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Click="BackupExport_Click"
+                                    Style="{StaticResource ToolButton}" Margin="0" MinWidth="96" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE898;" Style="{StaticResource Glyph}" FontSize="12" Margin="0,0,5,0" />
+                                    <TextBlock Text="{loc:Loc Key=Btn_ExportBackup}" FontSize="12" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                        <Border Height="1" Background="{DynamicResource PanelBorder}" />
+
+                        <Grid Style="{StaticResource HoverRow}" Margin="14,11">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{loc:Loc Key=Repair_BackupImport}" FontWeight="SemiBold" />
+                                <TextBlock Text="{loc:Loc Key=Repair_BackupImport_Desc}" Style="{StaticResource MutedText}"
+                                           TextWrapping="Wrap" Margin="0,3,12,0" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Click="BackupImport_Click"
+                                    Style="{StaticResource ToolButton}" Margin="0" MinWidth="96" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE896;" Style="{StaticResource Glyph}" FontSize="12" Margin="0,0,5,0" />
+                                    <TextBlock Text="{loc:Loc Key=Btn_ImportBackup}" FontSize="12" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
                     </StackPanel>
                 </Border>
+                </ScrollViewer>
             </TabItem>
         </TabControl>
 
@@ -809,9 +1123,32 @@
             <TextBlock x:Name="StatusText" Text="{loc:Loc Key=Status_Ready}"
                        Style="{StaticResource MutedText}" TextTrimming="CharacterEllipsis"
                        VerticalAlignment="Center" />
-            <ProgressBar x:Name="BusyBar" Grid.Column="1" Width="120" Height="4" IsIndeterminate="True"
-                         Visibility="Collapsed" Foreground="{DynamicResource PanelAccent}"
-                         Background="{DynamicResource PanelBorder}" VerticalAlignment="Center" />
+            <Grid x:Name="BusySpinner" Grid.Column="1" Width="18" Height="18" Visibility="Collapsed"
+                  VerticalAlignment="Center" Margin="8,0,0,0">
+                <Ellipse Stroke="#33888888" StrokeThickness="2" />
+                <Ellipse Stroke="{DynamicResource PanelForeground}"
+                         StrokeThickness="2"
+                         StrokeDashArray="10 8"
+                         StrokeStartLineCap="Round"
+                         StrokeEndLineCap="Round"
+                         RenderTransformOrigin="0.5,0.5">
+                    <Ellipse.RenderTransform>
+                        <RotateTransform x:Name="BusyRotate" Angle="0" />
+                    </Ellipse.RenderTransform>
+                    <Ellipse.Triggers>
+                        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                            <BeginStoryboard>
+                                <Storyboard RepeatBehavior="Forever">
+                                    <DoubleAnimation Storyboard.TargetName="BusyRotate"
+                                                     Storyboard.TargetProperty="Angle"
+                                                     From="0" To="360"
+                                                     Duration="0:0:0.9" />
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </EventTrigger>
+                    </Ellipse.Triggers>
+                </Ellipse>
+            </Grid>
         </Grid>
 
         <Border x:Name="ConfirmOverlay" Grid.RowSpan="3" Background="#99000000" Visibility="Collapsed"
@@ -845,9 +1182,78 @@
                         <Button Content="{loc:Loc Key=Btn_Close}" Click="HandoffClose_Click"
                                 Style="{StaticResource ToolButton}" />
                         <Button Content="{loc:Loc Key=Handoff_Open}" Click="HandoffOpen_Click"
+                                Style="{StaticResource ToolButton}" />
+                        <Button x:Name="BtnHotUpdate" Content="{loc:Loc Key=Handoff_HotUpdate}" Click="HandoffHotUpdate_Click"
                                 Style="{StaticResource AccentButton}" Margin="0" />
                     </StackPanel>
                 </StackPanel>
+            </Border>
+        </Border>
+
+        <Border x:Name="BackupImportOverlay" Grid.RowSpan="3" Background="#99000000" Visibility="Collapsed"
+                Panel.ZIndex="23">
+            <Border Width="580" MaxHeight="540" Style="{StaticResource Card}" Padding="18"
+                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" Text="{loc:Loc Key=Backup_VerifyOk_Title}" FontSize="16" FontWeight="SemiBold" />
+                    <TextBlock x:Name="BackupImportSummary" Grid.Row="1" Style="{StaticResource MutedText}"
+                               TextWrapping="Wrap" Margin="0,6,0,10" />
+                    <ListBox x:Name="BackupCompareList" Grid.Row="2" MaxHeight="280"
+                             Background="Transparent" BorderThickness="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="Padding" Value="0" />
+                                <Setter Property="Background" Value="Transparent" />
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource Card}" Padding="10,7" Margin="0,0,0,6">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource PanelForeground}" />
+                                            <TextBlock Text="{Binding Kind}" Style="{StaticResource MutedText}" />
+                                        </StackPanel>
+                                        <Border Grid.Column="2" Style="{StaticResource Pill}" VerticalAlignment="Center" Margin="8,0,0,0">
+                                            <TextBlock Text="{Binding StatusText}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource PillText}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsConflict}" Value="True">
+                                                                <Setter Property="Foreground" Value="{DynamicResource PanelWarn}" />
+                                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                        <Button Content="{loc:Loc Key=Btn_Cancel}" Click="BackupImportCancel_Click"
+                                Style="{StaticResource ToolButton}" />
+                        <Button Content="{loc:Loc Key=Btn_RestoreAndRestart}" Click="BackupImportConfirm_Click"
+                                Style="{StaticResource AccentButton}" Margin="0" />
+                    </StackPanel>
+                </Grid>
             </Border>
         </Border>
     </Grid>

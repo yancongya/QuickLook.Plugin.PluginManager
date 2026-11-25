@@ -263,13 +263,16 @@ namespace QuickLook.Plugin.PluginManager.Services
             };
             info.IsSelf = string.Equals(info.Namespace, DataRootResolver.SelfNamespace, StringComparison.OrdinalIgnoreCase)
                           || DataRootResolver.IsSelfPath(dir);
-            info.FileCount = CountFiles(dir);
+            info.FileCount = CountFilesAndBytes(dir, out var totalBytes);
+            info.FolderBytes = totalBytes;
             return info;
         }
 
         private static PluginInfo ReadLooseDll(string dll, bool isBuiltIn)
         {
             var name = Path.GetFileNameWithoutExtension(dll);
+            long size = 0;
+            try { size = new FileInfo(dll).Length; } catch { }
             return new PluginInfo
             {
                 Name = name,
@@ -283,6 +286,7 @@ namespace QuickLook.Plugin.PluginManager.Services
                 HasMetadata = false,
                 HasDll = true,
                 FileCount = 1,
+                FolderBytes = size,
                 LastWriteTime = SafeLastWrite(dll),
                 IsSelf = string.Equals(name, DataRootResolver.SelfNamespace, StringComparison.OrdinalIgnoreCase)
             };
@@ -316,11 +320,17 @@ namespace QuickLook.Plugin.PluginManager.Services
             return null;
         }
 
-        private static int CountFiles(string dir)
+        private static int CountFilesAndBytes(string dir, out long bytes)
         {
+            bytes = 0;
             try
             {
-                return Directory.GetFiles(dir, "*", SearchOption.AllDirectories).Length;
+                var files = Directory.GetFiles(dir, "*", SearchOption.AllDirectories);
+                foreach (var f in files)
+                {
+                    try { bytes += new FileInfo(f).Length; } catch { }
+                }
+                return files.Length;
             }
             catch
             {

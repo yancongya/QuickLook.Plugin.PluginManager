@@ -129,6 +129,16 @@ namespace QuickLook.Plugin.PluginManager.Services
             }
         }
 
+        public static string ComputeSha256(string path)
+        {
+            using (var sha = SHA256.Create())
+            using (var stream = File.OpenRead(path))
+            {
+                var hash = sha.ComputeHash(stream);
+                return BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant();
+            }
+        }
+
         public static bool VerifySha256(string path, string digest)
         {
             if (string.IsNullOrWhiteSpace(digest)) return true;
@@ -139,13 +149,8 @@ namespace QuickLook.Plugin.PluginManager.Services
 
             try
             {
-                using (var sha = SHA256.Create())
-                using (var stream = File.OpenRead(path))
-                {
-                    var hash = sha.ComputeHash(stream);
-                    var actual = BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant();
-                    return string.Equals(actual, value.ToLowerInvariant(), StringComparison.Ordinal);
-                }
+                var actual = ComputeSha256(path);
+                return string.Equals(actual, value.ToLowerInvariant(), StringComparison.Ordinal);
             }
             catch
             {

@@ -29,6 +29,7 @@ namespace QuickLook.Plugin.PluginManager
             public string DisplayName { get; set; }
             public string Path { get; set; }
             public bool IsLog { get; set; }
+            public bool IsDirectory { get; set; }
             public string SizeText { get; set; }
             public string PurposeText { get; set; }
 
@@ -81,22 +82,35 @@ namespace QuickLook.Plugin.PluginManager
         private readonly CancellationTokenSource _cts = new CancellationTokenSource();
 
         private List<PluginInfo> _installed = new List<PluginInfo>();
+        private ListCollectionView _installedView;
         private WikiCatalog _catalog;
         private ListCollectionView _availableView;
         private TaskCompletionSource<bool> _confirm;
         private string _selectedConfigPath;
         private string _handoffPath;
+        private HotUpdatePlan _hotUpdatePlan;
         private ContextObject _context;
         private Themes _theme = Themes.Dark;
         private bool _busy;
         private bool _disposed;
         private bool _autoRefreshTried;
         private bool _hideInstalled = true;
+        private bool _onlyUpdates;
+        private bool _onlyErrors;
+        private bool _hasCheckedUpdates;
+        private string _installedSubTab = "all";
+        private string _availableSubTab = "active";
+        private BackupImportPlan _pendingImportPlan;
         private string _searchText = "";
+        private string _installedSearchText = "";
+        private readonly DispatcherTimer _installedDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
+        private readonly DispatcherTimer _availableDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
 
         public PluginManagerPanel()
         {
             InitializeComponent();
+            _installedDebounce.Tick += (s, e) => { _installedDebounce.Stop(); RefreshInstalledFilter(); };
+            _availableDebounce.Tick += (s, e) => { _availableDebounce.Stop(); RefreshAvailableFilter(); };
             Loaded += OnLoaded;
         }
 
@@ -136,7 +150,8 @@ namespace QuickLook.Plugin.PluginManager
             {
             }
 
-            LoadInstalled();
+            _ = LoadInstalledAsync();
+            _ = LoadUsageAsync();
             LoadConfigFiles();
             LoadCatalogCache();
         }
@@ -212,8 +227,8 @@ namespace QuickLook.Plugin.PluginManager
             SetBrush("PanelButton", dark ? "#343434" : "#EFEFEF");
             SetBrush("PanelButtonHover", dark ? "#424242" : "#E2E2E2");
             SetBrush("PanelHover", dark ? "#2F2F2F" : "#ECECEC");
-            SetBrush("PanelAccent", dark ? "#4C8BF5" : "#2F6FEB");
-            SetBrush("PanelAccentText", "#FFFFFF");
+            SetBrush("PanelAccent", dark ? "#E0E0E0" : "#2B2B2B");
+            SetBrush("PanelAccentText", dark ? "#1A1A1A" : "#FFFFFF");
             SetBrush("PanelDanger", dark ? "#E05A5A" : "#C42B1C");
             SetBrush("PanelWarn", dark ? "#E0B341" : "#8A6100");
             SetBrush("PanelWarnBg", dark ? "#3A3320" : "#FFF4D6");
@@ -249,25 +264,62 @@ namespace QuickLook.Plugin.PluginManager
         {
             if (_disposed) return;
             _busy = busy;
-            BusyBar.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
-            Tabs.IsEnabled = !busy;
+            BusySpinner.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private async Task LoadUsageAsync()
+        {
+            if (_disposed) return;
+            var summary = await Task.Run(() => _configService.ComputeUsage());
+            if (_disposed || summary.TotalBytes <= 0) return;
+
+            var pPct = (int)Math.Round(summary.PluginBytes * 100.0 / summary.TotalBytes);
+            var oPct = Math.Max(0, 100 - pPct);
+            UsageColPlugin.Width = new GridLength(Math.Max(1, pPct), GridUnitType.Star);
+            UsageColOther.Width = new GridLength(Math.Max(1, oPct), GridUnitType.Star);
+            DataUsageText.Text = Loc.Format("Msg_DataUsage",
+                FormatBytes(summary.TotalBytes),
+                FormatBytes(summary.PluginBytes), pPct,
+                FormatBytes(summary.OtherBytes), oPct);
+            DataUsagePanel.Visibility = Visibility.Visible;
+        }
+
+        private static string FormatBytes(long bytes)
+        {
+            if (bytes < 1024) return bytes + " B";
+            if (bytes < 1024 * 1024) return (bytes / 1024.0).ToString("F1") + " KB";
+            return (bytes / (1024.0 * 1024.0)).ToString("F2") + " MB";
+        }
+
+        private async Task LoadInstalledAsync()
+        {
+            if (_disposed) return;
+            SetStatus(Loc.Get("Status_Scanning"));
+            var scan = await Task.Run(() => _installedService.Scan());
+            if (_disposed) return;
+            ApplyInstalledScan(scan);
         }
 
         private void LoadInstalled()
         {
             if (_disposed) return;
             SetStatus(Loc.Get("Status_Scanning"));
-            var scan = _installedService.Scan();
+            ApplyInstalledScan(_installedService.Scan());
+        }
+
+        private void ApplyInstalledScan(InstalledScanResult scan)
+        {
             _installed = scan.Plugins;
             InstalledList.ItemsSource = null;
-            // 按类型分组（用户插件 / 内置插件 / 散装 DLL）：解释了各行更新/卸载按钮可用性的差异
-            var view = new ListCollectionView(_installed);
-            view.GroupDescriptions.Add(new PropertyGroupDescription("TypeText"));
-            InstalledList.ItemsSource = view;
+            _installedView = new ListCollectionView(_installed);
+            _installedView.Filter = FilterInstalledEntry;
+            InstalledList.ItemsSource = _installedView;
 
             var userCount = _installed.Count(p => !p.IsBuiltIn);
             var builtInCount = _installed.Count(p => p.IsBuiltIn);
             InstalledCount.Text = Loc.Format("Status_Scanned", userCount, builtInCount);
+            UpdateUpdateAllVisibility();
+            UpdateInstalledEmpty();
 
             if (scan.Errors.Count > 0)
                 SetStatus(Loc.Format("Status_Error", scan.Errors[0]));
@@ -279,6 +331,80 @@ namespace QuickLook.Plugin.PluginManager
                 WikiCatalogService.MergeInstalled(_catalog, _installed);
                 BindAvailable();
             }
+        }
+
+        private bool FilterInstalledEntry(object obj)
+        {
+            var p = obj as PluginInfo;
+            if (p == null) return true;
+            if (_installedSubTab == "user" && p.IsBuiltIn) return false;
+            if (_installedSubTab == "builtin" && !p.IsBuiltIn) return false;
+            if (_onlyUpdates && !p.HasUpdate) return false;
+            if (!string.IsNullOrEmpty(_installedSearchText))
+            {
+                var hit = MatchesText(p.DisplayName, _installedSearchText)
+                          || MatchesText(p.Description, _installedSearchText)
+                          || MatchesText(p.Namespace, _installedSearchText);
+                if (!hit) return false;
+            }
+            return true;
+        }
+
+        private void RefreshInstalledFilter()
+        {
+            if (_installedView != null) _installedView.Refresh();
+            UpdateInstalledEmpty();
+        }
+
+        private void UpdateInstalledEmpty()
+        {
+            if (InstalledEmpty == null) return;
+            var count = _installedView == null ? 0 : _installedView.Count;
+            if (count == 0)
+            {
+                InstalledEmpty.Text = _onlyUpdates
+                    ? Loc.Get("Installed_NoUpdatesEmpty")
+                    : Loc.Get("Installed_FilterEmpty");
+                InstalledEmpty.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                InstalledEmpty.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        private void InstalledSubTab_Changed(object sender, RoutedEventArgs e)
+        {
+            if (InstTabUser != null && InstTabUser.IsChecked == true) _installedSubTab = "user";
+            else if (InstTabBuiltIn != null && InstTabBuiltIn.IsChecked == true) _installedSubTab = "builtin";
+            else _installedSubTab = "all";
+            RefreshInstalledFilter();
+        }
+
+        private void InstalledSearch_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            var box = sender as TextBox;
+            _installedSearchText = box == null ? "" : box.Text.Trim();
+            _installedDebounce.Stop();
+            _installedDebounce.Start();
+        }
+
+        private async void FilterUpdates_Changed(object sender, RoutedEventArgs e)
+        {
+            var box = sender as CheckBox;
+            _onlyUpdates = box != null && box.IsChecked == true;
+            RefreshInstalledFilter();
+            if (_onlyUpdates && !_hasCheckedUpdates && !_busy && _installed.Any(p => p.CanCheckUpdate))
+            {
+                await CheckUpdatesAsync(_installed.ToList());
+            }
+        }
+
+        private void UpdateUpdateAllVisibility()
+        {
+            if (BtnUpdateAll == null) return;
+            var any = _installed.Any(p => p.CanUpdate);
+            BtnUpdateAll.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void LoadCatalogCache()
@@ -306,7 +432,6 @@ namespace QuickLook.Plugin.PluginManager
             }
 
             _availableView = new ListCollectionView(_catalog.Plugins);
-            _availableView.GroupDescriptions.Add(new PropertyGroupDescription("GroupHeader"));
             _availableView.Filter = FilterAvailableEntry;
             AvailableList.ItemsSource = _availableView;
             UpdateAvailableEmpty();
@@ -316,6 +441,8 @@ namespace QuickLook.Plugin.PluginManager
         {
             var entry = obj as CatalogEntry;
             if (entry == null) return true;
+            if (_availableSubTab == "legacy" && !entry.IsLegacy) return false;
+            if (_availableSubTab == "active" && entry.IsLegacy) return false;
             if (_hideInstalled && entry.IsInstalled)
                 return false;
             if (!string.IsNullOrEmpty(_searchText))
@@ -326,21 +453,39 @@ namespace QuickLook.Plugin.PluginManager
             return true;
         }
 
-        private bool Matches(string text)
+        private void AvailableSubTab_Changed(object sender, RoutedEventArgs e)
+        {
+            if (AvailTabLegacy != null && AvailTabLegacy.IsChecked == true) _availableSubTab = "legacy";
+            else _availableSubTab = "active";
+            RefreshAvailableFilter();
+        }
+
+        private static bool MatchesText(string text, string query)
         {
             return !string.IsNullOrEmpty(text) &&
-                   text.IndexOf(_searchText, StringComparison.OrdinalIgnoreCase) >= 0;
+                   text.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private bool Matches(string text)
+        {
+            return MatchesText(text, _searchText);
+        }
+
+        private void RefreshAvailableFilter()
+        {
+            if (_availableView != null)
+            {
+                _availableView.Refresh();
+                UpdateAvailableEmpty();
+            }
         }
 
         private void AvailableSearch_TextChanged(object sender, TextChangedEventArgs e)
         {
             var box = sender as TextBox;
             _searchText = box == null ? "" : box.Text.Trim();
-            if (_availableView != null)
-            {
-                _availableView.Refresh();
-                UpdateAvailableEmpty();
-            }
+            _availableDebounce.Stop();
+            _availableDebounce.Start();
         }
 
         private void UpdateAvailableEmpty()
@@ -412,13 +557,24 @@ namespace QuickLook.Plugin.PluginManager
             if (_busy) return;
             var index = Tabs.SelectedIndex;
             if (index == 0)
+            {
                 LoadInstalled();
+                _ = LoadUsageAsync();
+                if (_installed.Any(p => p.CanCheckUpdate))
+                    await CheckUpdatesAsync(_installed.ToList());
+            }
             else if (index == 1)
                 await RefreshCatalogAsync(true);
             else if (index == 2)
+            {
                 LoadConfigFiles();
+                _ = LoadUsageAsync();
+            }
             else
+            {
                 LoadInstalled();
+                _ = LoadUsageAsync();
+            }
         }
 
         private void OpenDataFolder_Click(object sender, RoutedEventArgs e)
@@ -473,7 +629,7 @@ namespace QuickLook.Plugin.PluginManager
             SetStatus(Loc.Format("Status_Resolving", displayName));
             try
             {
-                var release = await _githubService.GetLatestAsync(repoUrl, _cts.Token);
+                var release = await _githubService.GetLatestAsync(repoUrl, _cts.Token, forceRefresh: true);
                 string reason;
                 var asset = GitHubReleaseService.SelectAsset(release, expectedNamespace, out reason);
                 if (asset == null)
@@ -494,17 +650,7 @@ namespace QuickLook.Plugin.PluginManager
                 if (_disposed) return;
 
                 var aliasList = (aliases ?? new string[0]).Where(a => !string.IsNullOrWhiteSpace(a)).ToArray();
-                var validation = SafeArchive.ValidatePackage(downloaded, expectedNamespace, aliasList);
-                if (!validation.Success)
-                {
-                    SetStatus(Loc.Format("Status_DownloadFailed", validation.Error));
-                    return;
-                }
-
-                _handoffPath = downloaded;
-                HandoffMessage.Text = Loc.Format("Handoff_Message", downloaded);
-                HandoffOverlay.Visibility = Visibility.Visible;
-                SetStatus(Loc.Get("Status_RestartRequired"));
+                ShowHotUpdateOverlay(downloaded, expectedNamespace, aliasList);
             }
             catch (OperationCanceledException)
             {
@@ -521,6 +667,37 @@ namespace QuickLook.Plugin.PluginManager
             {
                 SetBusy(false);
             }
+        }
+
+        private void ShowHotUpdateOverlay(string packagePath, string expectedNamespace, params string[] aliases)
+        {
+            string err;
+            var plan = HotUpdateService.PreparePlan(packagePath, expectedNamespace, out err, aliases);
+            if (plan == null)
+            {
+                SetStatus(Loc.Format("Status_DownloadFailed", err ?? ""));
+                return;
+            }
+            _hotUpdatePlan = plan;
+            _handoffPath = packagePath;
+            HandoffMessage.Text = Loc.Format("Handoff_Message", packagePath, plan.PackageSha256);
+            HandoffOverlay.Visibility = Visibility.Visible;
+            SetStatus(Loc.Get("Status_RestartRequired"));
+        }
+
+        private async void CheckAllUpdates_Click(object sender, RoutedEventArgs e)
+        {
+            if (_busy) return;
+            await CheckUpdatesAsync(_installed.ToList());
+        }
+
+        private async void UpdateAll_Click(object sender, RoutedEventArgs e)
+        {
+            if (_busy) return;
+            var target = _installed.FirstOrDefault(p => p.CanUpdate);
+            if (target == null) return;
+            await DownloadAndHandoffAsync(target.CatalogRepoUrl, target.Namespace, target.DisplayName,
+                target.DisplayName, target.Namespace, RepoName(target.CatalogRepoUrl));
         }
 
         private async void CheckUpdate_Click(object sender, RoutedEventArgs e)
@@ -545,7 +722,6 @@ namespace QuickLook.Plugin.PluginManager
                     SetStatus(Loc.Get("Status_CatalogFailed"));
                     return;
                 }
-                // Refresh installed so CatalogRepoUrl gets populated.
                 LoadInstalled();
             }
 
@@ -558,44 +734,56 @@ namespace QuickLook.Plugin.PluginManager
 
             SetBusy(true);
             var updates = 0;
+            var rateLimited = false;
             try
             {
-                foreach (var plugin in withRepo)
+                for (var i = 0; i < withRepo.Count; i++)
                 {
-                    SetStatus(Loc.Format("Status_CheckingUpdate", plugin.DisplayName));
+                    var plugin = withRepo[i];
+                    var prefix = withRepo.Count > 1 ? $"({i + 1}/{withRepo.Count}) " : "";
+                    SetStatus(Loc.Format("Status_CheckingUpdate", prefix + plugin.DisplayName));
                     try
                     {
-                        var release = await _githubService.GetLatestAsync(plugin.CatalogRepoUrl, _cts.Token);
+                        var release = await _githubService.CheckLatestTagAsync(plugin.CatalogRepoUrl, _cts.Token);
                         var latest = release?.TagName;
+                        var newer = !string.IsNullOrWhiteSpace(latest) && VersionUtil.IsNewer(latest, plugin.Version);
                         plugin.LatestVersion = latest;
-                        plugin.HasUpdate = VersionUtil.IsNewer(latest, plugin.Version);
-                        if (plugin.HasUpdate)
-                        {
-                            updates++;
-                            SetStatus(Loc.Format("Status_UpdateAvailable", plugin.DisplayName, latest ?? ""));
-                        }
+                        plugin.HasUpdate = newer;
+                        if (newer) updates++;
                     }
                     catch (GitHubApiException ex)
                     {
-                        SetStatus(ex.IsRateLimited
-                            ? Loc.Get("Status_RateLimited")
-                            : Loc.Format("Status_Error", HttpHelper.Describe(ex)));
-                        if (ex.IsRateLimited) return;
+                        if (ex.IsRateLimited) { rateLimited = true; break; }
                     }
                     catch (OperationCanceledException)
                     {
-                        return;
+                        throw;
                     }
-                    catch (Exception ex)
+                    catch
                     {
-                        SetStatus(Loc.Format("Status_Error", HttpHelper.Describe(ex)));
                     }
+
+                    if (i + 1 < withRepo.Count)
+                        await Task.Delay(200, _cts.Token);
                 }
 
-                if (targets.Count > 1)
+                _hasCheckedUpdates = true;
+                UpdateUpdateAllVisibility();
+                RefreshInstalledFilter();
+
+                if (rateLimited)
+                    SetStatus(Loc.Get("Status_RateLimited"));
+                else if (targets.Count == 1)
+                    SetStatus(withRepo[0].HasUpdate
+                        ? Loc.Format("Status_UpdateAvailable", withRepo[0].DisplayName, withRepo[0].LatestVersion ?? "")
+                        : Loc.Format("Status_UpToDate", withRepo[0].DisplayName));
+                else
                     SetStatus(updates > 0
                         ? Loc.Format("Status_UpdatesChecked", updates, withRepo.Count)
                         : Loc.Get("Status_NoUpdates"));
+            }
+            catch (OperationCanceledException)
+            {
             }
             finally
             {
@@ -651,6 +839,19 @@ namespace QuickLook.Plugin.PluginManager
         private void LoadConfigFiles()
         {
             var items = new List<ConfigItem>();
+            foreach (var dir in _configService.GetUsefulDirectories())
+            {
+                items.Add(new ConfigItem
+                {
+                    DisplayName = dir.Name + "\\",
+                    Path = dir.Path,
+                    IsLog = false,
+                    IsDirectory = true,
+                    SizeText = FormatBytes(dir.TotalBytes) + " · " + dir.FileCount + " files",
+                    PurposeText = Loc.Get(dir.PurposeKey)
+                });
+            }
+
             foreach (var file in _configService.GetConfigFiles())
                 items.Add(MakeConfigItem(file, false));
 
@@ -658,10 +859,15 @@ namespace QuickLook.Plugin.PluginManager
             if (!string.IsNullOrWhiteSpace(logPath) && File.Exists(logPath))
                 items.Add(MakeConfigItem(logPath, true));
 
+            var mgrLog = _configService.ManagerLogPath;
+            if (!string.IsNullOrWhiteSpace(mgrLog) && File.Exists(mgrLog))
+                items.Add(MakeConfigItem(mgrLog, true));
+
             ConfigCards.ItemsSource = items;
             if (items.Count > 0)
             {
-                SelectConfigCard(items[0]);
+                var firstFile = items.FirstOrDefault(i => !i.IsDirectory) ?? items[0];
+                SelectConfigCard(firstFile);
             }
             else
             {
@@ -718,7 +924,79 @@ namespace QuickLook.Plugin.PluginManager
             }
 
             _selectedConfigPath = item.Path;
-            ConfigText.Text = _configService.ReadText(item.Path);
+            RenderSelectedConfigText();
+        }
+
+        private void RenderSelectedConfigText()
+        {
+            if (string.IsNullOrWhiteSpace(_selectedConfigPath))
+            {
+                ConfigText.Text = Loc.Get("Config_NoFiles");
+                return;
+            }
+            if (Directory.Exists(_selectedConfigPath))
+            {
+                try
+                {
+                    var entries = Directory.GetFileSystemEntries(_selectedConfigPath, "*", SearchOption.TopDirectoryOnly)
+                        .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
+                        .Select(p => (Directory.Exists(p) ? "[DIR]  " : "[FILE] ") + Path.GetFileName(p));
+                    ConfigText.Text = _selectedConfigPath + Environment.NewLine + new string('-', 48) + Environment.NewLine
+                                      + string.Join(Environment.NewLine, entries);
+                }
+                catch (Exception ex)
+                {
+                    ConfigText.Text = "[" + ex.Message + "]";
+                }
+                return;
+            }
+            var raw = _configService.ReadText(_selectedConfigPath);
+            if (_onlyErrors)
+            {
+                var lines = raw.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None)
+                    .Where(l => l.IndexOf("Exception", StringComparison.OrdinalIgnoreCase) >= 0
+                                || l.IndexOf("Error", StringComparison.OrdinalIgnoreCase) >= 0
+                                || l.IndexOf("Fail", StringComparison.OrdinalIgnoreCase) >= 0);
+                ConfigText.Text = string.Join(Environment.NewLine, lines);
+            }
+            else
+            {
+                ConfigText.Text = raw;
+            }
+        }
+
+        private void ChkOnlyErrors_Changed(object sender, RoutedEventArgs e)
+        {
+            var box = sender as CheckBox;
+            _onlyErrors = box != null && box.IsChecked == true;
+            RenderSelectedConfigText();
+        }
+
+        private void CopyDiagnostics_Click(object sender, RoutedEventArgs e)
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("QuickLook Host: " + (SelfVersionText.Text ?? ""));
+            sb.AppendLine("DataRoot: " + (DataRootResolver.DataRoot ?? ""));
+            sb.AppendLine("Installed Plugins (" + _installed.Count + "):");
+            foreach (var p in _installed)
+                sb.AppendLine("  - " + p.DisplayName + " [" + p.TypeText + "] " + p.DisplayVersion + (p.HasUpdate ? " -> " + p.LatestVersion : ""));
+
+            var logPath = _configService.LogPath;
+            if (!string.IsNullOrWhiteSpace(logPath) && File.Exists(logPath))
+            {
+                sb.AppendLine();
+                sb.AppendLine("Recent Exception Log (tail 4KB):");
+                sb.AppendLine(_configService.ReadText(logPath, 4096));
+            }
+            try
+            {
+                Clipboard.SetText(sb.ToString());
+                SetStatus(Loc.Get("Status_DiagCopied"));
+            }
+            catch (Exception ex)
+            {
+                SetStatus(Loc.Format("Status_Error", ex.Message));
+            }
         }
 
         private void ConfigCard_Click(object sender, MouseButtonEventArgs e)
@@ -890,9 +1168,176 @@ namespace QuickLook.Plugin.PluginManager
                 RepairService.RevealFile(_handoffPath);
         }
 
+        private void HandoffHotUpdate_Click(object sender, RoutedEventArgs e)
+        {
+            if (_hotUpdatePlan == null) return;
+            SetStatus(Loc.Get("Status_HotUpdating"));
+            string err;
+            if (!HotUpdateService.ApplyAndRestart(_hotUpdatePlan, out err))
+                SetStatus(Loc.Format("Status_HotUpdateFailed", err ?? ""));
+        }
+
         private void HandoffClose_Click(object sender, RoutedEventArgs e)
         {
             HandoffOverlay.Visibility = Visibility.Collapsed;
+            _hotUpdatePlan = null;
+        }
+
+        private async void BackupExport_Click(object sender, RoutedEventArgs e)
+        {
+            if (_busy) return;
+            var dlg = new Microsoft.Win32.SaveFileDialog
+            {
+                Filter = "ZIP Archive (*.zip)|*.zip",
+                FileName = "QuickLook-Backup-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip"
+            };
+            if (dlg.ShowDialog() != true) return;
+
+            SetBusy(true);
+            try
+            {
+                var res = await Task.Run(() => BackupService.ExportBackup(dlg.FileName));
+                if (!res.Success)
+                {
+                    SetStatus(Loc.Format("Backup_ExportFailed", res.Error ?? ""));
+                    return;
+                }
+                try { Clipboard.SetText(res.PackageSha256); } catch { }
+                await ConfirmAsync(Loc.Get("Repair_BackupExport"),
+                    Loc.Format("Backup_ExportDone", res.ZipPath, res.PluginCount, res.ConfigCount, res.FileCount, res.PackageSha256),
+                    Loc.Get("Btn_Close"), hideCancel: true, monospace: true);
+                SetStatus(Loc.Format("Status_Downloaded", Path.GetFileName(res.ZipPath)));
+            }
+            finally
+            {
+                SetBusy(false);
+            }
+        }
+
+        private async void BackupImport_Click(object sender, RoutedEventArgs e)
+        {
+            if (_busy) return;
+            var dlg = new Microsoft.Win32.OpenFileDialog
+            {
+                Filter = "ZIP Backup (*.zip)|*.zip"
+            };
+            if (dlg.ShowDialog() != true) return;
+            await VerifyAndPromptRestoreAsync(dlg.FileName);
+        }
+
+        private async Task VerifyAndPromptRestoreAsync(string zipPath)
+        {
+            if (_busy) return;
+            SetBusy(true);
+            BackupImportPlan plan = null;
+            string error = null;
+            try
+            {
+                plan = await Task.Run(() => BackupService.VerifyAndStageBackup(zipPath, out error));
+            }
+            finally
+            {
+                SetBusy(false);
+            }
+
+            if (plan == null)
+            {
+                SetStatus(Loc.Format("Backup_ImportFailed", error ?? ""));
+                await ConfirmAsync(Loc.Get("Msg_Error"),
+                    Loc.Format("Backup_ImportFailed", error ?? ""),
+                    Loc.Get("Btn_Close"), hideCancel: true);
+                return;
+            }
+
+            _pendingImportPlan = plan;
+            BackupImportSummary.Text = Loc.Format("Backup_CompareHeader", plan.FileCount) + "\nSHA-256: " + plan.PackageSha256;
+            BackupCompareList.ItemsSource = plan.Items;
+            BackupImportOverlay.Visibility = Visibility.Visible;
+        }
+
+        private void BackupImportCancel_Click(object sender, RoutedEventArgs e)
+        {
+            BackupImportOverlay.Visibility = Visibility.Collapsed;
+            var plan = _pendingImportPlan;
+            _pendingImportPlan = null;
+            if (plan != null)
+            {
+                try { if (Directory.Exists(plan.StagingRoot)) Directory.Delete(plan.StagingRoot, true); } catch { }
+            }
+        }
+
+        private void BackupImportConfirm_Click(object sender, RoutedEventArgs e)
+        {
+            var plan = _pendingImportPlan;
+            if (plan == null) return;
+            var selected = plan.Items.Where(i => i.IsSelected).Select(i => i.RelativeRoot).ToList();
+            string err;
+            if (!BackupService.ApplyRestoreAndRestart(plan, selected, out err))
+                SetStatus(Loc.Format("Backup_ImportFailed", err ?? ""));
+        }
+
+        private async void Panel_Drop(object sender, DragEventArgs e)
+        {
+            if (_busy) return;
+            if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
+            var files = e.Data.GetData(DataFormats.FileDrop) as string[];
+            if (files == null || files.Length == 0) return;
+            var file = files[0];
+            if (file.EndsWith(".qlplugin", StringComparison.OrdinalIgnoreCase))
+            {
+                ShowHotUpdateOverlay(file, null);
+            }
+            else if (file.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            {
+                await VerifyAndPromptRestoreAsync(file);
+            }
+            else
+            {
+                SetStatus(Loc.Get("Status_DropUnsupported"));
+            }
+        }
+
+        private void Panel_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape)
+            {
+                if (ConfirmOverlay.Visibility == Visibility.Visible)
+                {
+                    CompleteConfirm(false);
+                    e.Handled = true;
+                }
+                else if (BackupImportOverlay.Visibility == Visibility.Visible)
+                {
+                    BackupImportCancel_Click(this, new RoutedEventArgs());
+                    e.Handled = true;
+                }
+                else if (HandoffOverlay.Visibility == Visibility.Visible)
+                {
+                    HandoffOverlay.Visibility = Visibility.Collapsed;
+                    _hotUpdatePlan = null;
+                    e.Handled = true;
+                }
+                return;
+            }
+            if (e.Key == Key.F5)
+            {
+                RefreshButton_Click(this, new RoutedEventArgs());
+                e.Handled = true;
+                return;
+            }
+            if ((Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+            {
+                if (e.Key == Key.F)
+                {
+                    if (Tabs.SelectedIndex == 0) InstalledSearch.Focus();
+                    else if (Tabs.SelectedIndex == 1) AvailableSearch.Focus();
+                    e.Handled = true;
+                }
+                else if (e.Key == Key.D1) { Tabs.SelectedIndex = 0; e.Handled = true; }
+                else if (e.Key == Key.D2) { Tabs.SelectedIndex = 1; e.Handled = true; }
+                else if (e.Key == Key.D3) { Tabs.SelectedIndex = 2; e.Handled = true; }
+                else if (e.Key == Key.D4) { Tabs.SelectedIndex = 3; e.Handled = true; }
+            }
         }
 
         private Task<bool> ConfirmAsync(string title, string message, string okText,

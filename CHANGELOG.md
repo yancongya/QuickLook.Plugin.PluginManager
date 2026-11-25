@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-26
+
+### Added
+- One-click hot-update & auto-restart (`HotUpdateService`): extracts validated `.qlplugin`, computes SHA-256, waits for `QuickLook.exe` exit, replaces plugin directory atomically, unblocks files, and relaunches QuickLook (supports self-updates and `.qlplugin` drag-and-drop)
+- Verified backup export & selective conflict-aware restore (`BackupService` + `BackupImportOverlay`): exports user plugins and `QuickLook*.config` to `.zip` with per-file `backup-manifest.json` SHA-256 verification and package SHA-256 copy; rejects tampered/corrupted archives, compares against local files (`New` / `Conflict (overwrite)` / `Identical`), allows selective checkboxing, and supports `.zip` drag-and-drop
+- Sub-tab switching (`SubTabRadio`) in both Installed (`All` / `User plugins` / `Built-in`) and Available (`Active` / `Legacy`) tabs instead of long grouped lists
+- Installed tab single-row toolbar with search bar (120ms debounce), updates-only filter (auto-checks on first toggle + clear empty state), Check All Updates, Update All button, and folder size pills
+- DataRoot usage bar (`DataUsagePanel`) in the header showing total DataRoot size and plugin vs. config/cache breakdown
+- `Config & Logs` tab resizable split pane (`GridSplitter`), quick-open cards for useful directories (`QuickLook.Plugin`, `QuickLook`, `PluginManager`), `manager.log` viewer, error/exception line filter, and one-click diagnostics summary copy
+- `Repair` tab built-in network diagnostics (DNS, TCP 443, HTTPS checks)
+- Keyboard shortcuts (`F5`, `Ctrl+F`, `Ctrl+1..4`, `Esc`) and CLI E2E test script (`Scripts/test-cli.ps1`)
+
+### Changed
+- Panel header title simplified to `QuickLook` (host version alongside), keeping plugin name & version in the preview window title bar
+- Gentle sequential update checks (200ms pacing) preferring lightweight `github.com/{slug}/releases/latest` redirects to avoid consuming `api.github.com` 60/hr quota, backed by 15-minute disk cache (`release-cache.json`) and `ghfast.top` / `gh-proxy.com` mirror download fallback
+- Asynchronous startup scanning (`LoadInstalledAsync`) and removed `Tabs.IsEnabled = !busy` toggling to eliminate white-panel flashing during refresh/check
+- Native monochrome gray/white accent styling (`#E0E0E0` / `#2B2B2B`) for inputs, checkboxes, scrollbars, and unified spinning loading indicator (`BusySpinner`)
+- Full bilingual `Translations.config` coverage for all new controls, conflict badges, and backup/hot-update statuses
+
 ## [1.0.0] - 2026-10-29
 
 ### Added

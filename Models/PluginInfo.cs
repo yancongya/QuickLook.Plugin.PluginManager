@@ -23,10 +23,22 @@ namespace QuickLook.Plugin.PluginManager.Models
         public bool HasMetadata { get; set; }
         public bool HasDll { get; set; }
         public int FileCount { get; set; }
+        public long FolderBytes { get; set; }
         public DateTime? LastWriteTime { get; set; }
 
         /// <summary>GitHub repo url matched from the QuickLook Wiki catalog.</summary>
         public string CatalogRepoUrl { get; set; }
+
+        public string FolderSizeText
+        {
+            get
+            {
+                if (FolderBytes <= 0) return "";
+                if (FolderBytes < 1024) return FolderBytes + " B";
+                if (FolderBytes < 1024 * 1024) return (FolderBytes / 1024.0).ToString("F1") + " KB";
+                return (FolderBytes / (1024.0 * 1024.0)).ToString("F2") + " MB";
+            }
+        }
 
         public string DisplayName
         {
@@ -90,12 +102,12 @@ namespace QuickLook.Plugin.PluginManager.Models
 
         public bool CanCheckUpdate
         {
-            get { return !IsSelf && !string.IsNullOrWhiteSpace(CatalogRepoUrl); }
+            get { return !string.IsNullOrWhiteSpace(CatalogRepoUrl); }
         }
 
         public bool CanUpdate
         {
-            get { return HasUpdate && !IsSelf && !string.IsNullOrWhiteSpace(CatalogRepoUrl); }
+            get { return HasUpdate && !string.IsNullOrWhiteSpace(CatalogRepoUrl); }
         }
 
         public string LatestVersion
