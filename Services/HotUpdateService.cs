@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Text;
 
 namespace QuickLook.Plugin.PluginManager.Services
@@ -15,6 +16,9 @@ namespace QuickLook.Plugin.PluginManager.Services
         public string PackageSha256 { get; set; }
         public string StagingDir { get; set; }
         public string TargetDir { get; set; }
+
+        /// <summary>仅用于批量更新时的状态提示与错误报告，不参与落盘路径计算。</summary>
+        public string DisplayName { get; set; }
     }
 
     public static class HotUpdateService
@@ -99,8 +103,21 @@ namespace QuickLook.Plugin.PluginManager.Services
 
         public static bool ApplyAndRestart(HotUpdatePlan plan, out string error)
         {
+            return ApplyAndRestart(plan == null ? null : new[] { plan }, out error);
+        }
+
+        /// <summary>
+        /// 一次性应用全部更新计划：所有插件都替换完成后才启动一次 QuickLook。
+        /// 每个插件独立备份、独立回滚，某个失败不会阻断后续插件。
+        /// </summary>
+        public static bool ApplyAndRestart(IEnumerable<HotUpdatePlan> plans, out string error)
+        {
             error = null;
-            if (plan == null || string.IsNullOrWhiteSpace(plan.StagingDir) || string.IsNullOrWhiteSpace(plan.TargetDir))
+            var list = (plans ?? Enumerable.Empty<HotUpdatePlan>())
+                .Where(p => p != null && !string.IsNullOrWhiteSpace(p.StagingDir)
+                                      && !string.IsNullOrWhiteSpace(p.TargetDir))
+                .ToList();
+            if (list.Count == 0)
             {
                 error = "Invalid hot-update plan.";
                 return false;
@@ -116,33 +133,58 @@ namespace QuickLook.Plugin.PluginManager.Services
                     return false;
                 }
 
-                var backupDir = Path.Combine(Path.GetTempPath(), "ql-plugin-backups",
-                    plan.Namespace + ".bak-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
                 var helperPath = Path.Combine(Path.GetTempPath(), "QuickLook.PluginManager",
                     "apply-" + Guid.NewGuid().ToString("N") + ".ps1");
                 var helperDir = Path.GetDirectoryName(helperPath);
                 if (!string.IsNullOrEmpty(helperDir)) Directory.CreateDirectory(helperDir);
 
+                var reportPath = Path.Combine(helperDir,
+                    "hot-update-report-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".txt");
+                var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+
                 var script = new StringBuilder();
                 script.AppendLine("$ErrorActionPreference = 'Stop'");
+                script.AppendLine("$errors = @()");
                 script.AppendLine("try {");
                 script.AppendLine("  Wait-Process -Id " + proc.Id + " -Timeout 15 -ErrorAction SilentlyContinue");
                 script.AppendLine("  Start-Sleep -Milliseconds 300");
-                script.AppendLine("  $target = " + PsQuote(plan.TargetDir));
-                script.AppendLine("  $staging = " + PsQuote(plan.StagingDir));
-                script.AppendLine("  $backup = " + PsQuote(backupDir));
-                script.AppendLine("  if (Test-Path -LiteralPath $target) {");
-                script.AppendLine("    $bkParent = Split-Path -Parent $backup");
-                script.AppendLine("    if (-not (Test-Path -LiteralPath $bkParent)) { New-Item -ItemType Directory -Path $bkParent -Force | Out-Null }");
-                script.AppendLine("    Move-Item -LiteralPath $target -Destination $backup -Force");
-                script.AppendLine("  }");
-                script.AppendLine("  $tParent = Split-Path -Parent $target");
-                script.AppendLine("  if (-not (Test-Path -LiteralPath $tParent)) { New-Item -ItemType Directory -Path $tParent -Force | Out-Null }");
-                script.AppendLine("  Copy-Item -LiteralPath $staging -Destination $target -Recurse -Force");
-                script.AppendLine("  Get-ChildItem -LiteralPath $target -Recurse -File | ForEach-Object { Unblock-File -LiteralPath $_.FullName -ErrorAction SilentlyContinue }");
-                script.AppendLine("  $stagingRoot = Split-Path -Parent $staging");
-                script.AppendLine("  if (Test-Path -LiteralPath $stagingRoot) { Remove-Item -LiteralPath $stagingRoot -Recurse -Force -ErrorAction SilentlyContinue }");
+
+                foreach (var plan in list)
+                {
+                    var label = string.IsNullOrWhiteSpace(plan.DisplayName) ? plan.Namespace : plan.DisplayName;
+                    var backupDir = Path.Combine(Path.GetTempPath(), "ql-plugin-backups",
+                        plan.Namespace + ".bak-" + stamp);
+
+                    script.AppendLine("  $target = " + PsQuote(plan.TargetDir));
+                    script.AppendLine("  $staging = " + PsQuote(plan.StagingDir));
+                    script.AppendLine("  $backup = " + PsQuote(backupDir));
+                    script.AppendLine("  $moved = $false");
+                    script.AppendLine("  try {");
+                    script.AppendLine("    if (Test-Path -LiteralPath $target) {");
+                    script.AppendLine("      $bkParent = Split-Path -Parent $backup");
+                    script.AppendLine("      if (-not (Test-Path -LiteralPath $bkParent)) { New-Item -ItemType Directory -Path $bkParent -Force | Out-Null }");
+                    script.AppendLine("      Move-Item -LiteralPath $target -Destination $backup -Force");
+                    script.AppendLine("      $moved = $true");
+                    script.AppendLine("    }");
+                    script.AppendLine("    $tParent = Split-Path -Parent $target");
+                    script.AppendLine("    if (-not (Test-Path -LiteralPath $tParent)) { New-Item -ItemType Directory -Path $tParent -Force | Out-Null }");
+                    script.AppendLine("    Copy-Item -LiteralPath $staging -Destination $target -Recurse -Force");
+                    script.AppendLine("    Get-ChildItem -LiteralPath $target -Recurse -File | ForEach-Object { Unblock-File -LiteralPath $_.FullName -ErrorAction SilentlyContinue }");
+                    script.AppendLine("    $stagingRoot = Split-Path -Parent $staging");
+                    script.AppendLine("    if (Test-Path -LiteralPath $stagingRoot) { Remove-Item -LiteralPath $stagingRoot -Recurse -Force -ErrorAction SilentlyContinue }");
+                    script.AppendLine("  } catch {");
+                    script.AppendLine("    if ($moved) {");
+                    script.AppendLine("      if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue }");
+                    script.AppendLine("      try { Move-Item -LiteralPath $backup -Destination $target -Force } catch { }");
+                    script.AppendLine("    }");
+                    script.AppendLine("    $errors += " + PsQuote(label) + " + ': ' + $_.Exception.Message");
+                    script.AppendLine("  }");
+                }
+
+                script.AppendLine("} catch {");
+                script.AppendLine("  $errors += 'Helper: ' + $_.Exception.Message");
                 script.AppendLine("} finally {");
+                script.AppendLine("  if ($errors.Count -gt 0) { $errors | Set-Content -LiteralPath " + PsQuote(reportPath) + " -Encoding UTF8 }");
                 script.AppendLine("  Start-Process -FilePath " + PsQuote(exePath) + " -WorkingDirectory " + PsQuote(Path.GetDirectoryName(exePath) ?? ""));
                 script.AppendLine("  Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue");
                 script.AppendLine("}");

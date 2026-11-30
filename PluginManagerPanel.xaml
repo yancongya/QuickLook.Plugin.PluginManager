@@ -21,6 +21,7 @@
         <SolidColorBrush x:Key="PanelButtonHover" Color="#424242" />
         <SolidColorBrush x:Key="PanelHover" Color="#2F2F2F" />
         <SolidColorBrush x:Key="PanelAccent" Color="#E0E0E0" />
+        <SolidColorBrush x:Key="PanelAccentHover" Color="#FFFFFF" />
         <SolidColorBrush x:Key="PanelAccentText" Color="#1A1A1A" />
         <SolidColorBrush x:Key="PanelDanger" Color="#E05A5A" />
         <SolidColorBrush x:Key="PanelWarn" Color="#E0B341" />
@@ -88,6 +89,33 @@
             <Setter Property="Background" Value="{DynamicResource PanelAccent}" />
             <Setter Property="Foreground" Value="{DynamicResource PanelAccentText}" />
             <Setter Property="BorderBrush" Value="{DynamicResource PanelAccent}" />
+            <!-- 不能沿用 ToolButton 的模板：它的 hover 会把强调色按钮刷成普通深灰按钮色。 -->
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PanelAccentHover}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource PanelAccentHover}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.8" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource ToolButton}">
@@ -1175,13 +1203,13 @@
             <Border Width="500" Style="{StaticResource Card}" Padding="18"
                     HorizontalAlignment="Center" VerticalAlignment="Center">
                 <StackPanel>
-                    <TextBlock Text="{loc:Loc Key=Handoff_Title}" FontSize="16" FontWeight="SemiBold" />
+                    <TextBlock x:Name="HandoffTitle" Text="{loc:Loc Key=Handoff_Title}" FontSize="16" FontWeight="SemiBold" />
                     <TextBlock x:Name="HandoffMessage" TextWrapping="Wrap" Margin="0,8,0,16"
                                Foreground="{DynamicResource PanelSecondary}" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                         <Button Content="{loc:Loc Key=Btn_Close}" Click="HandoffClose_Click"
                                 Style="{StaticResource ToolButton}" />
-                        <Button Content="{loc:Loc Key=Handoff_Open}" Click="HandoffOpen_Click"
+                        <Button x:Name="BtnHandoffOpen" Content="{loc:Loc Key=Handoff_Open}" Click="HandoffOpen_Click"
                                 Style="{StaticResource ToolButton}" />
                         <Button x:Name="BtnHotUpdate" Content="{loc:Loc Key=Handoff_HotUpdate}" Click="HandoffHotUpdate_Click"
                                 Style="{StaticResource AccentButton}" Margin="0" />

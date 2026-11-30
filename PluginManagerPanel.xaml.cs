@@ -75,6 +75,14 @@ namespace QuickLook.Plugin.PluginManager
 
         private static readonly HintBinder CatalogHintInstance = new HintBinder();
 
+        /// <summary>下载校验的汇总结果；async 方法不能用 out 参数，故走一个小结果对象。</summary>
+        private sealed class PrepareUpdateResult
+        {
+            public HotUpdatePlan Plan { get; set; }
+            public string Failure { get; set; }
+            public bool RateLimited { get; set; }
+        }
+
         private readonly InstalledPluginService _installedService = new InstalledPluginService();
         private readonly WikiCatalogService _wikiService = new WikiCatalogService();
         private readonly GitHubReleaseService _githubService = new GitHubReleaseService();
@@ -88,7 +96,7 @@ namespace QuickLook.Plugin.PluginManager
         private TaskCompletionSource<bool> _confirm;
         private string _selectedConfigPath;
         private string _handoffPath;
-        private HotUpdatePlan _hotUpdatePlan;
+        private List<HotUpdatePlan> _hotUpdatePlans = new List<HotUpdatePlan>();
         private ContextObject _context;
         private Themes _theme = Themes.Dark;
         private bool _busy;
@@ -228,6 +236,7 @@ namespace QuickLook.Plugin.PluginManager
             SetBrush("PanelButtonHover", dark ? "#424242" : "#E2E2E2");
             SetBrush("PanelHover", dark ? "#2F2F2F" : "#ECECEC");
             SetBrush("PanelAccent", dark ? "#E0E0E0" : "#2B2B2B");
+            SetBrush("PanelAccentHover", dark ? "#FFFFFF" : "#404040");
             SetBrush("PanelAccentText", dark ? "#1A1A1A" : "#FFFFFF");
             SetBrush("PanelDanger", dark ? "#E05A5A" : "#C42B1C");
             SetBrush("PanelWarn", dark ? "#E0B341" : "#8A6100");
@@ -626,6 +635,25 @@ namespace QuickLook.Plugin.PluginManager
         {
             if (string.IsNullOrWhiteSpace(repoUrl)) return;
             SetBusy(true);
+            try
+            {
+                var result = await PrepareUpdateAsync(repoUrl, expectedNamespace, displayName, aliases);
+                if (result.Plan != null)
+                    ShowHotUpdateOverlay(new List<HotUpdatePlan> { result.Plan });
+            }
+            finally
+            {
+                SetBusy(false);
+            }
+        }
+
+        /// <summary>
+        /// 解析发行版、下载并校验出一个热更新计划。失败时只更新状态栏并返回 null，不弹交接窗口。
+        /// </summary>
+        private async Task<PrepareUpdateResult> PrepareUpdateAsync(string repoUrl, string expectedNamespace,
+            string displayName, params string[] aliases)
+        {
+            var result = new PrepareUpdateResult();
             SetStatus(Loc.Format("Status_Resolving", displayName));
             try
             {
@@ -634,8 +662,9 @@ namespace QuickLook.Plugin.PluginManager
                 var asset = GitHubReleaseService.SelectAsset(release, expectedNamespace, out reason);
                 if (asset == null)
                 {
-                    SetStatus(Loc.Format("Status_NoRelease", reason ?? ""));
-                    return;
+                    result.Failure = Loc.Format("Status_NoRelease", reason ?? "");
+                    SetStatus(result.Failure);
+                    return result;
                 }
 
                 var directory = Path.Combine(Path.GetTempPath(), "QuickLook.PluginManager",
@@ -647,26 +676,69 @@ namespace QuickLook.Plugin.PluginManager
                 });
 
                 var downloaded = await _githubService.DownloadAsync(asset, directory, progress, _cts.Token);
-                if (_disposed) return;
+                if (_disposed || string.IsNullOrWhiteSpace(downloaded)) return result;
 
+                string err;
                 var aliasList = (aliases ?? new string[0]).Where(a => !string.IsNullOrWhiteSpace(a)).ToArray();
-                ShowHotUpdateOverlay(downloaded, expectedNamespace, aliasList);
+                var plan = HotUpdateService.PreparePlan(downloaded, expectedNamespace, out err, aliasList);
+                if (plan == null)
+                {
+                    result.Failure = Loc.Format("Status_DownloadFailed", err ?? "");
+                    SetStatus(result.Failure);
+                    return result;
+                }
+
+                plan.DisplayName = displayName;
+                result.Plan = plan;
+                return result;
             }
             catch (OperationCanceledException)
             {
             }
             catch (GitHubApiException ex)
             {
-                SetStatus(ex.IsRateLimited ? Loc.Get("Status_RateLimited") : Loc.Format("Status_DownloadFailed", HttpHelper.Describe(ex)));
+                result.RateLimited = ex.IsRateLimited;
+                result.Failure = result.RateLimited
+                    ? Loc.Get("Status_RateLimited")
+                    : Loc.Format("Status_DownloadFailed", HttpHelper.Describe(ex));
+                SetStatus(result.Failure);
             }
             catch (Exception ex)
             {
-                SetStatus(Loc.Format("Status_DownloadFailed", HttpHelper.Describe(ex)));
+                result.Failure = Loc.Format("Status_DownloadFailed", HttpHelper.Describe(ex));
+                SetStatus(result.Failure);
             }
-            finally
+            return result;
+        }
+
+        private void ShowHotUpdateOverlay(List<HotUpdatePlan> plans)
+        {
+            if (plans == null || plans.Count == 0) return;
+
+            _hotUpdatePlans = plans;
+            _handoffPath = plans.Count == 1 ? plans[0].PackagePath : null;
+
+            if (plans.Count == 1)
             {
-                SetBusy(false);
+                var plan = plans[0];
+                HandoffTitle.Text = Loc.Get("Handoff_Title");
+                HandoffMessage.Text = Loc.Format("Handoff_Message", plan.PackagePath, plan.PackageSha256);
+                SetStatus(Loc.Get("Status_RestartRequired"));
             }
+            else
+            {
+                var lines = plans.Select(p =>
+                {
+                    var name = string.IsNullOrWhiteSpace(p.DisplayName) ? p.Namespace : p.DisplayName;
+                    return "- " + name + "  v" + (p.Version ?? "") + "  (" + ShortHash(p.PackageSha256) + ")";
+                });
+                HandoffTitle.Text = Loc.Format("Handoff_BatchTitle", plans.Count);
+                HandoffMessage.Text = Loc.Format("Handoff_BatchMessage", plans.Count, string.Join("\n", lines));
+                SetStatus(Loc.Format("Status_BatchReady", plans.Count));
+            }
+
+            BtnHandoffOpen.Visibility = plans.Count == 1 ? Visibility.Visible : Visibility.Collapsed;
+            HandoffOverlay.Visibility = Visibility.Visible;
         }
 
         private void ShowHotUpdateOverlay(string packagePath, string expectedNamespace, params string[] aliases)
@@ -678,11 +750,13 @@ namespace QuickLook.Plugin.PluginManager
                 SetStatus(Loc.Format("Status_DownloadFailed", err ?? ""));
                 return;
             }
-            _hotUpdatePlan = plan;
-            _handoffPath = packagePath;
-            HandoffMessage.Text = Loc.Format("Handoff_Message", packagePath, plan.PackageSha256);
-            HandoffOverlay.Visibility = Visibility.Visible;
-            SetStatus(Loc.Get("Status_RestartRequired"));
+            ShowHotUpdateOverlay(new List<HotUpdatePlan> { plan });
+        }
+
+        private static string ShortHash(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return "";
+            return value.Length <= 12 ? value : value.Substring(0, 12);
         }
 
         private async void CheckAllUpdates_Click(object sender, RoutedEventArgs e)
@@ -694,10 +768,71 @@ namespace QuickLook.Plugin.PluginManager
         private async void UpdateAll_Click(object sender, RoutedEventArgs e)
         {
             if (_busy) return;
-            var target = _installed.FirstOrDefault(p => p.CanUpdate);
-            if (target == null) return;
-            await DownloadAndHandoffAsync(target.CatalogRepoUrl, target.Namespace, target.DisplayName,
-                target.DisplayName, target.Namespace, RepoName(target.CatalogRepoUrl));
+            var targets = _installed.Where(p => p != null && p.CanUpdate).ToList();
+            if (targets.Count == 0) return;
+
+            SetBusy(true);
+            var plans = new List<HotUpdatePlan>();
+            var failed = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                for (var i = 0; i < targets.Count; i++)
+                {
+                    if (_disposed || _cts.IsCancellationRequested) break;
+
+                    var plugin = targets[i];
+                    var key = string.IsNullOrWhiteSpace(plugin.Namespace) ? plugin.DisplayName : plugin.Namespace;
+                    if (string.IsNullOrWhiteSpace(key) || !seen.Add(key)) continue;
+
+                    var prefix = "(" + (i + 1) + "/" + targets.Count + ") ";
+                    var result = await PrepareUpdateAsync(plugin.CatalogRepoUrl, plugin.Namespace,
+                        prefix + plugin.DisplayName,
+                        plugin.DisplayName, plugin.Namespace, RepoName(plugin.CatalogRepoUrl));
+
+                    if (result.Plan == null)
+                        failed.Add(string.IsNullOrWhiteSpace(result.Failure)
+                            ? plugin.DisplayName
+                            : plugin.DisplayName + " - " + result.Failure);
+                    else
+                    {
+                        result.Plan.DisplayName = plugin.DisplayName;
+                        plans.Add(result.Plan);
+
+                        // 同命名空间的用户/内置行共享同一次替换；立即清掉其余行的“可更新”，
+                        // 避免用户在交接弹窗里误以为还有一个插件没被纳入。
+                        foreach (var same in _installed)
+                        {
+                            if (same == null || !string.Equals(same.Namespace, plugin.Namespace,
+                                    StringComparison.OrdinalIgnoreCase)) continue;
+                            same.LatestVersion = result.Plan.Version;
+                            same.HasUpdate = false;
+                        }
+                        UpdateUpdateAllVisibility();
+                    }
+
+                    if (result.RateLimited) break;
+                    if (i + 1 < targets.Count) await Task.Delay(200, _cts.Token);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            finally
+            {
+                SetBusy(false);
+            }
+
+            if (plans.Count > 0)
+            {
+                ShowHotUpdateOverlay(plans);
+                if (failed.Count > 0)
+                    SetStatus(Loc.Format("Status_UpdateAllPartial", plans.Count, failed.Count, string.Join("; ", failed)));
+            }
+            else if (failed.Count > 0)
+            {
+                SetStatus(Loc.Format("Status_UpdateAllFailed", failed.Count, string.Join("; ", failed)));
+            }
         }
 
         private async void CheckUpdate_Click(object sender, RoutedEventArgs e)
@@ -732,6 +867,20 @@ namespace QuickLook.Plugin.PluginManager
                 return;
             }
 
+            // 用户插件会覆盖同命名空间的内置插件；检查版本时按生效（最高）版本比较，
+            // 否则内置行会一直显示“可更新”，即便用户目录里已经是最新版。
+            var effectiveVersions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var installed in _installed)
+            {
+                if (installed == null || installed.IsBuiltIn || string.IsNullOrWhiteSpace(installed.Namespace)
+                    || string.IsNullOrWhiteSpace(installed.Version)) continue;
+
+                string current;
+                if (!effectiveVersions.TryGetValue(installed.Namespace, out current)
+                    || VersionUtil.IsNewer(installed.Version, current))
+                    effectiveVersions[installed.Namespace] = installed.Version;
+            }
+
             SetBusy(true);
             var updates = 0;
             var rateLimited = false;
@@ -746,7 +895,13 @@ namespace QuickLook.Plugin.PluginManager
                     {
                         var release = await _githubService.CheckLatestTagAsync(plugin.CatalogRepoUrl, _cts.Token);
                         var latest = release?.TagName;
-                        var newer = !string.IsNullOrWhiteSpace(latest) && VersionUtil.IsNewer(latest, plugin.Version);
+                        var compareVersion = plugin.Version;
+                        string effective;
+                        if (effectiveVersions.TryGetValue(plugin.Namespace, out effective)
+                            && VersionUtil.IsNewer(effective, compareVersion))
+                            compareVersion = effective;
+
+                        var newer = !string.IsNullOrWhiteSpace(latest) && VersionUtil.IsNewer(latest, compareVersion);
                         plugin.LatestVersion = latest;
                         plugin.HasUpdate = newer;
                         if (newer) updates++;
@@ -1170,17 +1325,19 @@ namespace QuickLook.Plugin.PluginManager
 
         private void HandoffHotUpdate_Click(object sender, RoutedEventArgs e)
         {
-            if (_hotUpdatePlan == null) return;
-            SetStatus(Loc.Get("Status_HotUpdating"));
+            if (_hotUpdatePlans.Count == 0) return;
+            SetStatus(_hotUpdatePlans.Count == 1
+                ? Loc.Get("Status_HotUpdating")
+                : Loc.Format("Status_BatchUpdating", _hotUpdatePlans.Count));
             string err;
-            if (!HotUpdateService.ApplyAndRestart(_hotUpdatePlan, out err))
+            if (!HotUpdateService.ApplyAndRestart(_hotUpdatePlans, out err))
                 SetStatus(Loc.Format("Status_HotUpdateFailed", err ?? ""));
         }
 
         private void HandoffClose_Click(object sender, RoutedEventArgs e)
         {
             HandoffOverlay.Visibility = Visibility.Collapsed;
-            _hotUpdatePlan = null;
+            _hotUpdatePlans = new List<HotUpdatePlan>();
         }
 
         private async void BackupExport_Click(object sender, RoutedEventArgs e)
@@ -1314,7 +1471,7 @@ namespace QuickLook.Plugin.PluginManager
                 else if (HandoffOverlay.Visibility == Visibility.Visible)
                 {
                     HandoffOverlay.Visibility = Visibility.Collapsed;
-                    _hotUpdatePlan = null;
+                    _hotUpdatePlans = new List<HotUpdatePlan>();
                     e.Handled = true;
                 }
                 return;

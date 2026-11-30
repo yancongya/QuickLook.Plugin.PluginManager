@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-11-30
+
+### Added
+- Batch hot-update: "Update all" downloads and verifies every updatable plugin first, then replaces all of them in one pass and restarts QuickLook only once. Each plugin is backed up and rolled back independently on failure; errors are written to `%TEMP%\QuickLook.PluginManager\hot-update-report-*.txt`.
+- Batch handoff dialog lists every queued package with its version and SHA-256 prefix, with matching Chinese/English strings.
+
+### Changed
+- Accent buttons now use a dedicated hover brush, so they brighten on hover instead of turning dark grey.
+- Update checks compare against the effective installed version for a namespace (the user override wins), so an up-to-date plugin is not reported twice.
+
+### Fixed
+- "Update all" previously prepared only the first plugin, leaving the rest for another restart cycle.
+- A built-in plugin sharing its namespace with an already updated user plugin kept showing "Update available"; update badges for every row of that namespace are now cleared as soon as the update is queued.
+
 ## [1.1.0] - 2026-11-26
 
 ### Added
