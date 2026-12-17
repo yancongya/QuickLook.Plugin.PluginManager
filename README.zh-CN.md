@@ -40,7 +40,9 @@
 
 ## 界面预览
 
-以下图片与在线介绍页共用 `docs/assets/` 资源，均为真实 WPF 面板截图。另有约 56 秒的实机演示视频：[▶ showcase.mp4](docs/assets/showcase.mp4)（按空格打开面板、切换页签、检查更新）。
+以下图片与在线介绍页共用 `docs/assets/` 资源，均为真实 WPF 面板截图。另有约 56 秒的实机演示视频（按空格打开面板、切换页签、检查更新）：
+
+https://github.com/user-attachments/assets/fd56bcaf-253e-4b20-a13e-651f16e6e69e
 
 | 已安装 | 可安装 |
 | --- | --- |

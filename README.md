@@ -40,7 +40,9 @@ Landing page: https://yancongya.github.io/QuickLook.Plugin.PluginManager/
 
 ## Screenshots
 
-These images share the `docs/assets/` files used by the landing page and are real screenshots of the WPF panel. There is also a 56-second demo video: [▶ showcase.mp4](docs/assets/showcase.mp4) (pressing Space to open the panel, switching tabs, and checking updates).
+These images share the `docs/assets/` files used by the landing page and are real screenshots of the WPF panel. There is also a 56-second demo video (pressing Space to open the panel, switching tabs, and checking updates):
+
+https://github.com/user-attachments/assets/fd56bcaf-253e-4b20-a13e-651f16e6e69e
 
 | Installed | Available |
 | --- | --- |
