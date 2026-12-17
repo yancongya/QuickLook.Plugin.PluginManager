@@ -1,9 +1,20 @@
 <!-- Bilingual README template (English). Mirror README.skeleton.md section-for-section: same count, order and links. Only claim features proven by source/releases. -->
 # QuickLook.Plugin.{ProductName}
 
-![PluginManager logo](docs/assets/{product}-logo.png)
+<p align="center">
+  <img src="docs/assets/{product}-logo.png" width="96" height="96" alt="{ProductName} logo">
+</p>
 
-[English](README.md) | [简体中文](README.zh-CN.md)
+<p align="center">
+  <a href="https://github.com/yancongya/QuickLook.Plugin.{ProductName}/releases"><img src="https://img.shields.io/github/v/release/yancongya/QuickLook.Plugin.{ProductName}?label=release" alt="Release"></a>
+  <a href="https://github.com/yancongya/QuickLook.Plugin.{ProductName}/actions/workflows/build.yml"><img src="https://github.com/yancongya/QuickLook.Plugin.{ProductName}/actions/workflows/build.yml/badge.svg?branch=master" alt="Build"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/yancongya/QuickLook.Plugin.{ProductName}?label=license" alt="License"></a>
+  <img src="https://img.shields.io/badge/QuickLook-4.x-4a6fa5" alt="QuickLook 4.x">
+  <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d4" alt="Windows 10 | 11">
+  <img src="https://img.shields.io/badge/{route-feature}-{color}" alt="{route-feature}">
+</p>
+
+<p align="center"><a href="README.md">English</a> | <a href="README.zh-CN.md">简体中文</a></p>
 
 One-line positioning ({FormatFullName} / data folder) + landing page URL: https://yancongya.github.io/QuickLook.Plugin.{ProductName}/
 

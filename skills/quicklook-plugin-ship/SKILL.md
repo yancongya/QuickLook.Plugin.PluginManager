@@ -1,7 +1,7 @@
 ---
 name: quicklook-plugin-ship
 description: 开发、维护、核对与交付 QuickLook 插件；用于 PAG、SVGA、AlphaVideo 和原生 WPF 插件管理器的主程序、落地页、文档、README 双语模板与截图/演示视频资源、打包流水线、仓库 About 区元数据与通知订阅、Release 双语文案与 CI 门禁、Windows 宿主自动冒烟测试、Skills 同步对齐。触发于复制插件模板、制作同系列落地页、重写或排版 README、打包 qlplugin、检查版本与发布差异、补齐仓库简介官网与 topics、写或核对 Release 说明、同步插件开发规范、自动验证真实 QuickLook 宿主预览。不把网页演示验收当成 Windows 宿主验收。
-version: 2.4.0
+version: 2.4.1
 ---
 
 # QuickLook 插件全链路对齐
@@ -38,12 +38,13 @@ version: 2.4.0
 
 ### 3.1 README 双语模板（基准：PluginManager，2026-12 起）
 
-- **拆分为两份对等文档**：`README.md`（English，GitHub 默认）+ `README.zh-CN.md`（简体中文）。顶部放 `[English](README.md) | [简体中文](README.zh-CN.md)`，两份章节数、顺序、表格与链接一一对应，语义对等不增减条目。骨架见 `templates/README.en.skeleton.md` / `templates/README.skeleton.md`。
-- **开头先放 Logo 与「相关仓库」表**：Logo 用落地页同源 `docs/assets/<product>-logo.*`；相关仓库表固定列总管仓库 `quicklook-workspace`、规范仓库 `quicklook-plugin-ship`、同系列三个插件仓与 QuickLook 官方宿主，并各带一句定位。
+- **拆分为两份对等文档**：`README.md`（English，GitHub 默认）+ `README.zh-CN.md`（简体中文）。两份章节数、顺序、表格与链接一一对应，语义对等不增减条目。骨架见 `templates/README.en.skeleton.md` / `templates/README.skeleton.md`。
+- **顶部居中三件套**：用 `<p align="center">` 依次居中放 ① Logo（`<img src="docs/assets/<product>-logo.*" width="96" height="96">`，SVG 源文件也应有固有 `width`/`height`，不要只写 `viewBox`）② 一行 shields.io 勋章（release、CI build、license 三个带链接的真实状态徽章 + QuickLook 4.x、platform、产品路线特性如 `WPF native · no WebView2`；链接指向真实 Releases / Actions / LICENSE，新增前先确认 URL 返回图片）③ 语言切换 `English | 简体中文`。图片内容更新后给 URL 加 `?v=N` 绕过 GitHub camo 缓存（同 URL 会继续返回旧图）。
+- **开头再放「相关仓库」表**：固定列总管仓库 `quicklook-workspace`、规范仓库 `quicklook-plugin-ship`、同系列三个插件仓与 QuickLook 官方宿主，并各带一句定位。
 - **固定章节顺序**：简介（含落地页地址）→ 功能特性 → 界面预览 → 安装（下载精确 `.qlplugin`、空格预览、官方安装器、重启）→ 使用方法（入口步骤 + 操作/快捷键表）→ 注意事项 → 系统要求 → 从源码构建（含自动测试入口）→ 项目结构 → 反馈 → 更新日志 → 版权与许可。
 - **注意事项必须写真实边界**：路由限制（如 Manager 不接管 `.qlplugin`）、未实测环境（如 Store 版数据目录）、已合入 `master` 但未发版的修复要注明 `Unreleased`、只读操作与显式写操作分开写（清空日志会截断文件）、热更新/卸载的重启语义；不得空泛或夸大。
 - **资源只用落地页同源 `docs/assets/`**：界面预览放真实面板截图（`real-tab-*.png` 等，2×2 表格即可）；与网页 mockup 区分并如实标注，没有真实截图就不拿示意图冒充实拍。展示视频统一命名 `docs/assets/showcase.mp4`。
-- **只用标准 Markdown 引用媒体**：`![alt](docs/assets/...)` 与 `[▶ showcase.mp4](docs/assets/showcase.mp4)`；禁止原始 HTML `<img>` / `<video>`（部分 Markdown 渲染视图会过滤原始 HTML，导致图片/视频空白，仅少数编辑器即时视图可显示）。
+- **正文媒体只用标准 Markdown 引用**：截图与视频用 `![alt](docs/assets/...)` 与 `[▶ showcase.mp4](docs/assets/showcase.mp4)`；除顶部居中 Logo/勋章/语言切换的 `<p align="center">` 外不要用原始 HTML（部分本地 Markdown 渲染视图会过滤原始 HTML，导致图片/视频空白；这类视图也会隐藏顶部 HTML 块，验收以 GitHub 为准）。
 - **演示视频入库前处理**：`ffmpeg -i in.mp4 -c copy -an -movflags +faststart docs/assets/showcase.mp4`（无损重封装、去掉实测静音的 AAC 轨、索引前置），跑一次 `ffmpeg -v error -i out.mp4 -f null -` 校验可解码，再删源文件。README 用 Markdown 链接（VS Code 外部播放器 / GitHub blob 播放页）；不要假设 GitHub 会内嵌 repo 相对路径的 `<video>`。
 
 ## 4. 同系列落地页

@@ -12,7 +12,7 @@
 ## 文档与网页
 - [ ] 中英文 README、开发文档、落地页能力与依赖一致
 - [ ] README 已拆成 `README.md`（English）+ `README.zh-CN.md`（简中），顶部有语言切换，两份章节/链接一一对等（模板：SKILL.md §3.1、templates/README*.skeleton.md）
-- [ ] README 开头有 Logo 与相关仓库表（quicklook-workspace、quicklook-plugin-ship、同系列三仓、QuickLook）
+- [ ] README 顶部居中放 Logo（96px）、一行真实 shields.io 勋章（release/CI/license/QuickLook/platform/路线特性）与语言切换；随后是相关仓库表（quicklook-workspace、quicklook-plugin-ship、同系列三仓、QuickLook）
 - [ ] 界面预览使用落地页同源 `docs/assets/` 真实截图或已标注的示意图，演示视频统一 `docs/assets/showcase.mp4` 且经 faststart 与解码校验
 - [ ] README 图片/视频仅用标准 Markdown 语法，无原始 HTML `<img>`/`<video>`；使用方法含入口步骤与操作表，注意事项如实写明路由边界、未验证环境、Unreleased 修复与只读/写操作区分
 - [ ] 标注网页模拟数据；保留批准的主题和模板结构

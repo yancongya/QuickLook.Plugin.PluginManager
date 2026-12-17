@@ -1,7 +1,7 @@
 {
   "sourceRemote": "https://github.com/yancongya/quicklook-plugin-ship.git",
-  "baselineCommit": "72dc10b96d5080218c4afcd675ce4c927a85325f",
+  "baselineCommit": "278941775b751c22c9d4c851920fa1cb6ff332ae",
   "sourceState": "committed",
-  "sourceCommit": "72dc10b96d5080218c4afcd675ce4c927a85325f",
-  "contentSha256": "5038b194055113efd4491b42a930beea5c30ef2b19bdc6aadccb0d57b80587f4"
+  "sourceCommit": "278941775b751c22c9d4c851920fa1cb6ff332ae",
+  "contentSha256": "4f443af59dcafb0e8a64cd05d6b88c35a0776fc3f6b7dbaa08531a9ba2c8a34e"
 }

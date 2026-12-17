@@ -1,8 +1,19 @@
 # QuickLook.Plugin.PluginManager
 
-![PluginManager logo](docs/assets/manager-logo.svg?v=2)
+<p align="center">
+  <img src="docs/assets/manager-logo.svg?v=2" width="96" height="96" alt="PluginManager logo">
+</p>
 
-[English](README.md) | [简体中文](README.zh-CN.md)
+<p align="center">
+  <a href="https://github.com/yancongya/QuickLook.Plugin.PluginManager/releases"><img src="https://img.shields.io/github/v/release/yancongya/QuickLook.Plugin.PluginManager?label=release" alt="Release"></a>
+  <a href="https://github.com/yancongya/QuickLook.Plugin.PluginManager/actions/workflows/build.yml"><img src="https://github.com/yancongya/QuickLook.Plugin.PluginManager/actions/workflows/build.yml/badge.svg?branch=master" alt="Build"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/yancongya/QuickLook.Plugin.PluginManager?label=license" alt="License"></a>
+  <img src="https://img.shields.io/badge/QuickLook-4.x-4a6fa5" alt="QuickLook 4.x">
+  <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d4" alt="Windows 10 | 11">
+  <img src="https://img.shields.io/badge/WPF-native%20%C2%B7%20no%20WebView2-6f42c1" alt="WPF native, no WebView2">
+</p>
+
+<p align="center"><a href="README.md">English</a> | <a href="README.zh-CN.md">简体中文</a></p>
 
 A native WPF plugin for [QuickLook](https://github.com/QL-Win/QuickLook) that opens a plugin management panel when you preview QuickLook's own data folder — browse, update, back up, and repair plugins without leaving the preview window.
 
