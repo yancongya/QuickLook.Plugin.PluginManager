@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.3.0] - 2026-12-17
 
 ### Fixed
 - Data root resolution failed when QuickLook's data directory was reached through a junction, symlink, `subst` drive, or 8.3 short path (e.g. Microsoft Store packaging): `CanHandle` rejected the path, so the manager panel never opened. Path matching now resolves the real path and compares again.
@@ -8,7 +8,11 @@
 
 ### Added
 - `Tests/QuickLook.Plugin.PluginManager.Tests` — automated resolver tests (16 cases: tier order, layout rejection, boundaries, junction / subst / 8.3 short-name resolution, cache lifecycle). Wired into CI as a `test` job in `.github/workflows/build.yml`; tag releases now depend on it.
+- `Scripts/test-host.ps1` — named-pipe smoke-test script driving a real QuickLook host, plus `Scripts/release-notes-scope.js` / `Scripts/assemble-release-notes.js` release-notes coverage gate and assembler.
 - Resolution result is logged to `PluginManager\manager.log`, and the panel's diagnostics summary includes `DataRoot source` / `DataRoot canonical`.
+
+### Changed
+- README split into bilingual `README.md` (English) and `README.zh-CN.md` (Simplified Chinese), with four real WPF panel screenshots, a 56-second demo video (`docs/assets/showcase.mp4`), and a centered logo/badge header; the landing page now uses the real panel screenshots.
 
 ## [1.2.0] - 2026-11-30
 
