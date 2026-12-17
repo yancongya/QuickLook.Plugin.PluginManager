@@ -1,6 +1,6 @@
 # QuickLook.Plugin.PluginManager
 
-![PluginManager logo](docs/assets/manager-logo.svg)
+![PluginManager logo](docs/assets/manager-logo.svg?v=2)
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
