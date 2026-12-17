@@ -11,6 +11,10 @@
 
 ## 文档与网页
 - [ ] 中英文 README、开发文档、落地页能力与依赖一致
+- [ ] README 已拆成 `README.md`（English）+ `README.zh-CN.md`（简中），顶部有语言切换，两份章节/链接一一对等（模板：SKILL.md §3.1、templates/README*.skeleton.md）
+- [ ] README 开头有 Logo 与相关仓库表（quicklook-workspace、quicklook-plugin-ship、同系列三仓、QuickLook）
+- [ ] 界面预览使用落地页同源 `docs/assets/` 真实截图或已标注的示意图，演示视频统一 `docs/assets/showcase.mp4` 且经 faststart 与解码校验
+- [ ] README 图片/视频仅用标准 Markdown 语法，无原始 HTML `<img>`/`<video>`；使用方法含入口步骤与操作表，注意事项如实写明路由边界、未验证环境、Unreleased 修复与只读/写操作区分
 - [ ] 标注网页模拟数据；保留批准的主题和模板结构
 - [ ] Logo/favicon/包装/插图与产品一致，保持约定比例
 - [ ] 模块初始、动画中间、终态、重播、手动接管、离屏与 reduced-motion 验证
@@ -18,12 +22,28 @@
 - [ ] 下载精确包名；系列链接有效；SEO 和公开 URL 与真实部署状态一致
 
 ## 主插件与包
-- [ ] 相应的 Windows QuickLook 宿主验收完成（否则待验）
+- [ ] 宿主自动冒烟（命名管道，SKILL.md §9 / templates/host-smoke-test.ps1）跑过：正常文件、正常目录、junction 目录与文件、subst、负对照全 PASS，留退出码与窗口截图；预览已关、临时 junction/subst 已清
+- [ ] 自动冒烟覆盖不到的真机项逐条列待验（如未安装的 Store 版、真实空格热键手感），不混写成"已验收"
 - [ ] 合法/损坏/大文件/快速切换与资源释放；Manager 改用目录和操作确认场景
 - [ ] Scripts/build.ps1 命名与 CI/Metadata/程序集一致，PS 5.1 BOM 保持
 - [ ] 无 tag 版本回退正确；CHANGELOG/tag/Release 对齐
 - [ ] 包内主 DLL、Metadata 和运行资源已验证
 - [ ] 公开 Release 资产名、额外错名资产和客户端选择策略已核对
+
+## 仓库元数据
+- [ ] 四仓 description 同句式（`QuickLook plugin for …`）、无版本号与未发布承诺
+- [ ] website 指向 `status=built` 的自身 Pages；未部署项留空并说明
+- [ ] topics 含基线词 quicklook/quicklook-plugin/qlplugin/windows 与本品类词
+- [ ] About 结论来自 API 回读；降级为"未做浏览器验证"时已标注
+- [ ] 新建或接管的仓库已订阅通知（All Activity），issue/PR/Discussion 不再静默
+
+## Release 文案
+- [ ] `.github/release-notes/<tag>.md` 与代码同批提交，缺文案时 CI 在 bump/commit/tag 前失败
+- [ ] 中文概要 3–6 条，英文概要条数相同；英文写同一批收益，不增不减
+- [ ] `<details>` 内分新增/修复/体验优化，空节已删除；安装步骤写清重启与数据目录两种路线
+- [ ] `RELEASE_SCOPE: N` 与上一版 tag 起的用户可见提交数一致，内部提交已排除且经脚本复算
+- [ ] `RELEASE_INSTALLERS` / `RELEASE_CHANGELOG` 由 CI 注入且无残留占位符，资产名为精确程序集名
+- [ ] 发布使用 `body_path` 且 `generate_release_notes: false`；拼装后自检 PASS 已记录
 
 ## 发布与同步
 - [ ] build/release 与 Pages 分别记录实际 run ID / SHA / 结果

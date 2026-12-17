@@ -1,7 +1,7 @@
 ---
 name: quicklook-plugin-ship
-description: 开发、维护、核对与交付 QuickLook 插件；用于 PAG、SVGA、AlphaVideo 和原生 WPF 插件管理器的主程序、落地页、文档、打包流水线与 Skills 同步对齐。触发于复制插件模板、制作同系列落地页、打包 qlplugin、检查版本与发布差异、同步插件开发规范。不把网页演示验收当成 Windows 宿主验收。
-version: 2.0.0
+description: 开发、维护、核对与交付 QuickLook 插件；用于 PAG、SVGA、AlphaVideo 和原生 WPF 插件管理器的主程序、落地页、文档、README 双语模板与截图/演示视频资源、打包流水线、仓库 About 区元数据与通知订阅、Release 双语文案与 CI 门禁、Windows 宿主自动冒烟测试、Skills 同步对齐。触发于复制插件模板、制作同系列落地页、重写或排版 README、打包 qlplugin、检查版本与发布差异、补齐仓库简介官网与 topics、写或核对 Release 说明、同步插件开发规范、自动验证真实 QuickLook 宿主预览。不把网页演示验收当成 Windows 宿主验收。
+version: 2.4.0
 ---
 
 # QuickLook 插件全链路对齐
@@ -20,7 +20,7 @@ version: 2.0.0
 
 | 插件 | 实现 / 输入 | 核对重点 |
 |---|---|---|
-| PagViewer | WebView2 + libpag WASM；.pag；当前 Priority 0 | PAG 文件头、SDK 资源、缩放/音量/PNG 等真实控件 |
+| PagViewer | WebView2 + libpag WASM；.pag；当前 Priority 0 | PAG 文件头、SDK 资源、逐帧/缩放/音量/PNG、透明信息性能一体面板、独立结构抽屉 |
 | SvgaViewer | WebView2 + SVGAPlayer；.svga 1.x/2.x；当前 Priority 10 | 1.x ZIP 与 2.x zlib，JSZip/JSZipUtils；不可把历史错名资产当正确包 |
 | AlphaVideoViewer | WebView2 + 自写 WebGL；.mp4/.mov/.m4v；当前 Priority 100 | vapc 优先，像素检测兜底；不承诺全部 YYEVA 动态替换能力 |
 | PluginManager | 原生 WPF，无 WebView2；QuickLook 数据根目录；当前 Priority 100 | 明确排除 .qlplugin；官方安装器交接；受保护插件；延迟删除 |
@@ -35,6 +35,16 @@ version: 2.0.0
 - Alpha 的不确定检测可能沿用几何初筛；不能承诺任何普通视频都绝不接管。相关项目链接不等于完整格式兼容承诺。
 - README 中英对等，包含安装与重启、真实依赖、操作、构建入口、可用落地页或标明本地待发布。CHANGELOG 已编号版本必须与 tag/Release 对照，未发布内容不可冒充已发版。
 - 页面是示意图时明确标注；不得伪造设备状态、下载进度实测或把演示动作描述成本地文件操作。
+
+### 3.1 README 双语模板（基准：PluginManager，2026-12 起）
+
+- **拆分为两份对等文档**：`README.md`（English，GitHub 默认）+ `README.zh-CN.md`（简体中文）。顶部放 `[English](README.md) | [简体中文](README.zh-CN.md)`，两份章节数、顺序、表格与链接一一对应，语义对等不增减条目。骨架见 `templates/README.en.skeleton.md` / `templates/README.skeleton.md`。
+- **开头先放 Logo 与「相关仓库」表**：Logo 用落地页同源 `docs/assets/<product>-logo.*`；相关仓库表固定列总管仓库 `quicklook-workspace`、规范仓库 `quicklook-plugin-ship`、同系列三个插件仓与 QuickLook 官方宿主，并各带一句定位。
+- **固定章节顺序**：简介（含落地页地址）→ 功能特性 → 界面预览 → 安装（下载精确 `.qlplugin`、空格预览、官方安装器、重启）→ 使用方法（入口步骤 + 操作/快捷键表）→ 注意事项 → 系统要求 → 从源码构建（含自动测试入口）→ 项目结构 → 反馈 → 更新日志 → 版权与许可。
+- **注意事项必须写真实边界**：路由限制（如 Manager 不接管 `.qlplugin`）、未实测环境（如 Store 版数据目录）、已合入 `master` 但未发版的修复要注明 `Unreleased`、只读操作与显式写操作分开写（清空日志会截断文件）、热更新/卸载的重启语义；不得空泛或夸大。
+- **资源只用落地页同源 `docs/assets/`**：界面预览放真实面板截图（`real-tab-*.png` 等，2×2 表格即可）；与网页 mockup 区分并如实标注，没有真实截图就不拿示意图冒充实拍。展示视频统一命名 `docs/assets/showcase.mp4`。
+- **只用标准 Markdown 引用媒体**：`![alt](docs/assets/...)` 与 `[▶ showcase.mp4](docs/assets/showcase.mp4)`；禁止原始 HTML `<img>` / `<video>`（部分 Markdown 渲染视图会过滤原始 HTML，导致图片/视频空白，仅少数编辑器即时视图可显示）。
+- **演示视频入库前处理**：`ffmpeg -i in.mp4 -c copy -an -movflags +faststart docs/assets/showcase.mp4`（无损重封装、去掉实测静音的 AAC 轨、索引前置），跑一次 `ffmpeg -v error -i out.mp4 -f null -` 校验可解码，再删源文件。README 用 Markdown 链接（VS Code 外部播放器 / GitHub blob 播放页）；不要假设 GitHub 会内嵌 repo 相对路径的 `<video>`。
 
 ## 4. 同系列落地页
 
@@ -53,7 +63,7 @@ version: 2.0.0
 2. .ps1 保持 UTF-8 BOM / PowerShell 5.1 兼容。无 tag 时 update-version 不能将 commit hash 写成版本。
 3. 校验包里的主 DLL、Metadata、依赖与资源；安装包不是源码 ZIP。若发布名混入其他插件，先报告，不自动删除历史资产。
 4. 下载选精确程序集名 .qlplugin；不能取列表第一项或只按扩展名任取。第三方不标准命名需检查元数据/明确用户选择，不能盲目套系列命名。
-5. master push / PR 只构建，v* tag 才发布；记录实际工作流条件。CI 绿灯不是 Windows 上已安装可用。
+5. master push / PR 只构建，v* tag 才发布；记录实际工作流条件。轻量 `git tag vX.Y.Z` 不会被 `--follow-tags` 自动推送，需显式 `git push origin vX.Y.Z`（或改用 `git tag -a`）。CI 绿灯不是 Windows 上已安装可用。
 6. Pages 先读 build_type / source，保留 legacy master:/docs 或既有 workflow，不为“统一”迁移模式。插件构建成功不代表 Pages 成功。
 7. 部署失败先读失败 job 日志；in-progress deployment 冲突与页面构建错误分开处理。只有当前任务明确授权部署时才取消/重试部署，且最终检查在线页面与提交对应关系。
 8. 提交、push、tag、公开发布和官方 Issue 分别遵循用户授权；研究/同步 Skill 不自动授权发布插件或页面。
@@ -69,8 +79,46 @@ version: 2.0.0
 - 检查中心文件哈希、目标真实软链接及 SkillDo 注册状态。不得以数据库 status=ok 代替磁盘检查。
 - 项目仓库内副本保持真实文件，不替换为指向本机的软链接。同步报告区分本地副本、SkillDo 中心/链接、Git 远端；未 push 就不说远端已同步。
 
-## 7. 完成定义
+## 7. 仓库 About 区与通知订阅
 
-按 checklist.md 分层报告：源码/静态、浏览器、Windows QuickLook 宿主、CI/Release、在线 Pages、Skill 分发。不能验证的层明确待验；允许带着与本次修改无关的公开问题交付审计，但不能声称全链路已通过。
+About 区（description / website / topics）是插件被发现的第一层。四个插件仓同批核对，不留空项，也不各写各的句式。
+
+- description 统一 `QuickLook plugin for <做什么>`：一句英文、无句号、不带版本号，只写已实现的主能力，不写未发布计划。同系列并排看要能直接横向对比。
+- website 填该仓自己的 Pages 地址 `https://yancongya.github.io/<Repo>/`。填之前先确认 `GET /repos/{owner}/{repo}/pages` 的 `status` 为 `built`；未部署或构建失败就留空并说明，不填占位域名、不把"插件构建成功"当 Pages 已发布。
+- topics 基线为 `quicklook,quicklook-plugin,qlplugin,windows`，再补 1–2 个本品类词：`svga` / `pag`+`libpag` / `alpha-video`+`vap` / `plugin-manager`。全小写、连字符分词，不堆无关热词。
+- 校验以 API 回读为准，不看网页猜：`gh api repos/<owner>/<repo> --jq '[.name,.description,.homepage,(.topics|join(","))]|@tsv'`，四仓并排过一遍；批量可用 `gh repo list <owner> --limit 300` 循环。
+- 国内网络直连 `github.io` 常超时，本地 HTTP 探测失败不能判定页面失效。以 Pages 构建状态加仓库内落地页源码为证据，并在报告里注明"未做浏览器层验证"。
+- 新建或接管仓库后立即订阅通知，否则 issue / PR / Discussion 全部静默：`gh api -X PUT repos/<owner>/<repo>/subscription -F subscribed=true -F ignored=false`。档位必须是 All Activity；默认的 Participating and @mentions 不推他人新开的 issue，owner 身份本身不产生任何通知。
+
+## 8. Release 说明与 CI 门禁
+
+四仓 build.yml 现在走 softprops/action-gh-release@v2 + generate_release_notes: true，正文只剩一行 Full Changelog，这就是"发布说明简陋"的根因。改为「文案入库 + CI 校验 + body_path 发布」，与 iSparta 的 .github/release-notes 目录加 release.yml 同构，模板见 templates/release-notes.md。
+
+- 文案独立于 commit：每条 `.github/release-notes/<tag>.md`，由模板复制改名，与代码一起提交。文件缺失必须在版本号写入、commit、tag 之前失败，不允许先发版后补文案。
+- 双语结构固定，缺一段即失败：中文 `## 更新到 {{TAG}}` + 3–6 条用户可感知的概要 → `<details><summary>详细说明</summary>` 内分「新增 / 修复 / 体验优化」（无内容删节）→ `<!-- RELEASE_SCOPE: N -->` → `<!-- RELEASE_INSTALLERS -->` → `<!-- RELEASE_CHANGELOG -->` → `</details>` → `<!-- RELEASE_EN_START -->` `## Update to {{TAG}}` + 英文概要 `<!-- RELEASE_EN_END -->`。
+- 中英概要条数必须相等，中文 3–6 条。英文写同一批收益，不增不减；不做逐字机翻腔，也不在英文段另起产品承诺。
+- 覆盖度门禁：写文案前先列出上一版 tag..本版的用户可见提交，逐条确认已体现在文案后，把 `<!-- RELEASE_SCOPE: N -->` 写成真实数字。`chore(release)`、Merge、版本 bump 与 preview/guard/mockup/mock 这类内部提交不计入；CI 独立复算，对不上即中止发版。参考实现是 iSparta 的 scripts/release-notes-scope.js（`--check`）。
+- 安装表与变更链接由 CI 注入，不手写死：`RELEASE_INSTALLERS` 替换为「Platform / 平台 | File / 文件 | Notes / 说明」表，指向本 tag 的 `.qlplugin` 资产（精确程序集名）并写明安装与重启要求；`RELEASE_CHANGELOG` 替换为 `compare/<prev>...<tag>` 链接。拼装后仍残留占位符即失败。
+- 发布用 `body_path` 传拼装后的正文，并显式 `generate_release_notes: false`，避免自动 What's Changed 与编辑文案混排。
+- 拼装后再自检一遍：中英标题、详细说明块、安装表至少 1 行资产、changelog 链接，缺一即失败。dry-run 也要跑这一步，日志里的 PASS 才是"真实正文可用"的证据。
+- 历史 Release 不追改：旧 tag 正文空缺就留空，从新 tag 起执行；README 与 CHANGELOG 的已编号条目仍需与 tag、Release 三处对照。确有需要回填某个旧 tag 时，正文写成已拼装完成的样子——直接给安装表与 compare 链接，不写 CI 占位符，也不写 `RELEASE_SCOPE` 声明；条目按该版本 CHANGELOG 的版本节取，不把后续版本的改动混进去。
+
+## 9. Windows 宿主自动冒烟测试（命名管道）
+
+真实 QuickLook 宿主验收不要默认交给人工。QuickLook 自带单实例命名管道 `QuickLook.App.Pipe.<当前用户SID>`（SID 取 `WindowsIdentity.GetCurrent().User.Value`），与全局热键走同一个入口，可直接驱动已安装的宿主与真实插件 DLL：
+
+- `Toggle|<绝对路径>|` → `ViewWindowManager.TogglePreview(path)`，等价于在资源管理器里选中该项按空格；`Close` 关闭预览；`Invoke|<路径>|` 只开不切。
+- 连接方式：.NET `NamedPipeClientStream(".", pipeName, PipeDirection.Out)` → 写一行 `消息|路径|选项`。**必须 UTF-8 无 BOM**：带 BOM 时首条消息的 message 匹配不上，会被宿主静默忽略。
+- 模板见 templates/host-smoke-test.ps1；参考实现见 PluginManager 仓 `Scripts/test-host.ps1`（net462 测试项目只覆盖解析逻辑，宿主脚本覆盖真实加载与路由，两者都要跑）。
+- `.ps1` 保持 UTF-8 BOM，兼容 PowerShell 5.1；进程用 `Get-Process QuickLook` 取 PID，枚举其可见顶层窗口的标题做断言。
+- 用例至少覆盖：正常文件 / 正常目录 / junction 目录 / junction 下文件 / subst 虚拟盘 / 数据根外的负对照（不得弹出本插件面板）。junction 用 `cmd /c mklink /J` 建、用 `cmd /c rmdir` 删（不要对 junction 递归删除，会删到目标内容）；subst 取空闲盘符，结束 `subst X: /D`。
+- 断言看窗口标题：期望插件接管时标题含插件名关键词（中英文标题都写进匹配）；每个用例结束发 `Close` 并确认可见窗口归零，截窗口区域 PNG 作证据。
+- 一次只覆盖本机装了的发行版（如普通安装版）。Store 版没有安装包就标待验，并给脚本留 `-DataRoot` 参数，装好后同脚本复用。
+- 不要把"模拟选中 + 模拟空格"当主方案：全局键盘钩子对非白名单按键有 1 秒抑制，`AutoCloseHolding` 与焦点时序都不可控，且会抢占用户正在用的输入焦点。真需要退回时才先重启 QuickLook、确认前景窗口是目标资源管理器窗口后再发键。
+- 脚本退出码 0/1，一条命令跑完，不需要人盯；不能自动化的真机项（如未安装的 Store 版、真实键盘热键手感）在报告里逐条写待验。
+
+## 10. 完成定义
+
+按 checklist.md 分层报告：源码/静态、浏览器、Windows QuickLook 宿主（自动冒烟 + 待验真机项）、CI/Release、在线 Pages、Skill 分发。不能验证的层明确待验；允许带着与本次修改无关的公开问题交付审计，但不能声称全链路已通过。
 
 工作流见 workflow.md；回归情景见 references/scenarios.md。不在 Skill 中写入凭据、机器绝对路径或某次运行的临时状态。

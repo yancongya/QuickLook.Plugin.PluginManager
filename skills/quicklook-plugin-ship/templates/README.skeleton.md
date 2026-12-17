@@ -1,152 +1,108 @@
-<!-- 先选择 WebView2 播放器 / 原生 WPF 管理路线。下列功能只保留源码已证明的项。Manager 不需要 WebView2；入口是数据目录，.qlplugin 交官方安装器。 -->
-# QuickLook.Plugin.{FormatName}
+<!-- README 双语模板（简体中文）。与 README.en.skeleton.md 同节数、同顺序、同链接；所有功能只写源码/发布已证明的项。 -->
+# QuickLook.Plugin.{ProductName}
 
-[English](#english) | 中文
+![PluginManager logo](docs/assets/{product}-logo.png)
 
----
+[English](README.md) | [简体中文](README.zh-CN.md)
 
-## 中文
+一句话定位（{FormatFullName} / 数据目录）+ 在线介绍页地址：https://yancongya.github.io/QuickLook.Plugin.{ProductName}/
 
-### 简介
+## 相关仓库
 
-一个用于预览 {FormatFullName}（{Extension}）文件的 [QuickLook](https://github.com/QL-Win/QuickLook) 插件。
+| 仓库 | 说明 |
+| --- | --- |
+| [quicklook-workspace](https://github.com/yancongya/quicklook-workspace) | 总管仓库：统一管理 QuickLook 插件族的脚本、清单和构建投放 |
+| [quicklook-plugin-ship](https://github.com/yancongya/quicklook-plugin-ship) | 插件族开发与发布规范（Agent Skill）：打包、Release 说明、CI、宿主冒烟测试 |
+| [QuickLook.Plugin.SvgaViewer](https://github.com/yancongya/QuickLook.Plugin.SvgaViewer) | SVGA 动画预览插件 |
+| [QuickLook.Plugin.PagViewer](https://github.com/yancongya/QuickLook.Plugin.PagViewer) | PAG 动画预览插件 |
+| [QuickLook.Plugin.AlphaVideoViewer](https://github.com/yancongya/QuickLook.Plugin.AlphaVideoViewer) | Alpha 透明视频预览插件 |
+| [QuickLook](https://github.com/QL-Win/QuickLook) | QuickLook 官方宿主 |
 
-{一段关于格式的简介，说明用途和特点}
+## 功能特性
 
-### 功能特性
+- **{分组标题}**：{真实能力 1}
+- **{分组标题}**：{真实能力 2}
+- **{分组标题}**：{真实能力 3}
 
-- 实时 {Format} 预览
-- {功能 1}
-- {功能 2}
-- 自动隐藏控制栏
-- 适配 QuickLook 暗色/亮色主题
-- 中英双语支持
+## 界面预览
 
-### 安装
+以下图片与在线介绍页共用 `docs/assets/` 资源，均为真实面板截图（没有就写示意图并标注）。另有约 {N} 秒的实机演示视频：[▶ showcase.mp4](docs/assets/showcase.mp4)（{演示内容}）。
 
-1. 从 [Releases](https://github.com/{user}/{repo}/releases) 下载 `.qlplugin` 文件
+| {页签/场景 1} | {页签/场景 2} |
+| --- | --- |
+| ![场景 1](docs/assets/real-{shot-1}.png) | ![场景 2](docs/assets/real-{shot-2}.png) |
+| **{页签/场景 3}** | **{页签/场景 4}** |
+| ![场景 3](docs/assets/real-{shot-3}.png) | ![场景 4](docs/assets/real-{shot-4}.png) |
+
+## 安装
+
+1. 从 [Releases](https://github.com/yancongya/QuickLook.Plugin.{ProductName}/releases) 下载 `QuickLook.Plugin.{ProductName}.qlplugin`
 2. 确保 QuickLook 正在运行
 3. 选中 `.qlplugin` 文件，按空格键预览
-4. 点击"安装"按钮
+4. 点击安装交给官方安装器 / 点击「安装」
 5. 重启 QuickLook
 
-### 系统要求
+## 使用方法
+
+1. {如何打开预览目标}
+2. {关键操作}
+3. {打开的界面与可用页签}
+
+| 操作 | 方式 |
+| --- | --- |
+| {操作 1} | {方式 1} |
+| {操作 2} | {方式 2} |
+
+## 注意事项
+
+- **路由边界**：{只接管什么、明确不接管什么}
+- **未验证环境**：{如 Store 版、未实测系统}
+- **未发布修复**：已合入 `master`（见 CHANGELOG 的 `Unreleased`）、尚未随正式版发布的修复要写明版本范围与临时绕法
+- **写操作语义**：{热更新重启/卸载延迟清理/清空日志会截断等；只读与写操作分开说明}
+- **{其他真实限制}**
+
+## 系统要求
 
 - Windows 10/11
 - [QuickLook](https://github.com/QL-Win/QuickLook) 4.x
-- [WebView2 Runtime](https://developer.microsoft.com/zh-cn/microsoft-edge/webview2/)（仅 WebView2 路线；检查实际安装状态）
+- {真实依赖：WebView2 Runtime 或 无 WebView2 依赖}
 
-### 从源码构建
-
-```bash
-git clone https://github.com/{user}/{repo}.git
-cd {repo}
-dotnet build -c Release
-```
-
-打包为 `.qlplugin`：
+## 从源码构建
 
 ```powershell
+dotnet build -c Release
 powershell -ExecutionPolicy Bypass -File Scripts/build.ps1
 ```
 
-### 快捷键
-
-| 操作 | 快捷键 |
-|------|--------|
-| 播放/暂停 | 点击按钮 |
-| 跳转 | 点击/拖拽进度条 |
-| 音量 | 鼠标滚轮 |
-
-### 项目结构
-
-```
-├── Plugin.cs                      # IViewer 入口
-├── {Format}Panel.xaml(.cs)        # WebView2 播放面板
-├── Resources/Web/                 # Web 资源
-│   ├── {sdk}.js                   # 格式 SDK
-│   └── player.html                # 播放器 UI
-├── Samples/                       # 测试用示例文件
-├── Translations.config            # 中英文翻译
-├── Scripts/
-└── *.csproj / *.sln
-```
-
----
-
-## English
-
-### Introduction
-
-A [QuickLook](https://github.com/QL-Win/QuickLook) plugin for previewing {FormatFullName} ({Extension}) files.
-
-{Brief description of the format and its use cases}
-
-### Features
-
-- Real-time {Format} preview
-- {Feature 1}
-- {Feature 2}
-- Auto-hide control bar
-- QuickLook Dark/Light theme support
-- Bilingual support (Chinese/English)
-
-### Installation
-
-1. Download `.qlplugin` from [Releases](https://github.com/{user}/{repo}/releases)
-2. Ensure QuickLook is running
-3. Select the `.qlplugin` file and press Space
-4. Click "Install"
-5. Restart QuickLook
-
-### Requirements
-
-- Windows 10/11
-- [QuickLook](https://github.com/QL-Win/QuickLook) 4.x
-- [WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) (usually pre-installed on Windows 10/11)
-
-### Build from source
-
-```bash
-git clone https://github.com/{user}/{repo}.git
-cd {repo}
-dotnet build -c Release
-```
-
-Package as `.qlplugin`:
+自动化测试：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File Scripts/build.ps1
+{单测 / CLI 测试命令}
+powershell -ExecutionPolicy Bypass -File Scripts/test-host.ps1
 ```
 
-### Keyboard & Mouse Shortcuts
+产出 `QuickLook.Plugin.{ProductName}.qlplugin`。
 
-| Action | Shortcut |
-|--------|----------|
-| Play / Pause | Click button |
-| Seek | Click/drag progress bar |
-| Volume | Mouse wheel |
-
-### Project Structure
+## 项目结构
 
 ```
-├── Plugin.cs                      # IViewer entry point
-├── {Format}Panel.xaml(.cs)        # WebView2 player panel
-├── Resources/Web/                 # Web assets
-│   ├── {sdk}.js                   # Format SDK
-│   └── player.html                # Player UI
-├── Samples/                       # Sample files for testing
-├── Translations.config            # i18n translations
-├── Scripts/
-└── *.csproj / *.sln
+├── Plugin.cs                       # IViewer 入口（Priority {N}）
+├── {ProductName}Panel.xaml(.cs)    # 面板 / 播放器
+├── Services/ 或 Resources/Web/     # 服务或 Web 资源
+├── Localization/ 或 Translations.config
+├── Scripts/                        # build.ps1 / test-host.ps1 等
+└── docs/                           # 落地页与 docs/assets 资源
 ```
 
----
+## 反馈
 
-## Changelog
+有问题或建议请直接开 [Issue](https://github.com/yancongya/QuickLook.Plugin.{ProductName}/issues)，中文或 English 均可。
 
-See [CHANGELOG.md](CHANGELOG.md)
+## 更新日志
 
-## License
+见 [CHANGELOG.md](CHANGELOG.md)
 
-[GPL-3.0](LICENSE)
+## 版权与许可
+
+- [QuickLook](https://github.com/QL-Win/QuickLook) by QL-Win
+- License: [GPL-3.0](LICENSE)

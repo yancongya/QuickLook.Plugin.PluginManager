@@ -11,6 +11,8 @@ QuickLook 四类插件的开发、落地页、文档、打包发布和规范同�
 - scripts/audit_alignment.py：只读跨仓审计，支持 sparse 工作树。
 - scripts/sync_replicas.py：默认 dry-run、基线冲突保护的副本同步。
 - references/scenarios.md：回归情景。
+- templates/host-smoke-test.ps1：真实 QuickLook 宿主的命名管道冒烟脚本模板（SKILL.md §9）。
+- templates/README.skeleton.md / templates/README.en.skeleton.md：双语拆分的 README 模板（SKILL.md §3.1）。
 
 ## 使用和同步
 
