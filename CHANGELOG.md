@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Fixed
+- Data root resolution failed when QuickLook's data directory was reached through a junction, symlink, `subst` drive, or 8.3 short path (e.g. Microsoft Store packaging): `CanHandle` rejected the path, so the manager panel never opened. Path matching now resolves the real path and compares again.
+- Data root resolution now falls back to deriving the root from the plugin's own assembly location (`{root}\QuickLook.Plugin\{Namespace}`) when reflecting `App.UserPluginPath` / `SettingHelper.LocalDataPath` fails, instead of jumping straight to `%APPDATA%\pooi.moe\QuickLook`.
+
+### Added
+- `Tests/QuickLook.Plugin.PluginManager.Tests` — automated resolver tests (16 cases: tier order, layout rejection, boundaries, junction / subst / 8.3 short-name resolution, cache lifecycle). Wired into CI as a `test` job in `.github/workflows/build.yml`; tag releases now depend on it.
+- Resolution result is logged to `PluginManager\manager.log`, and the panel's diagnostics summary includes `DataRoot source` / `DataRoot canonical`.
+
 ## [1.2.0] - 2026-11-30
 
 ### Added

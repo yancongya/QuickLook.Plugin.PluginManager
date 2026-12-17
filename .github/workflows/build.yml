@@ -53,8 +53,22 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  test:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Run data root resolver tests
+        run: dotnet run -c ${{ env.BUILD_CONFIGURATION }} --project Tests/QuickLook.Plugin.PluginManager.Tests/QuickLook.Plugin.PluginManager.Tests.csproj
+
   publish:
-    needs: build
+    needs: [build, test]
     runs-on: ubuntu-latest
     permissions:
       contents: write

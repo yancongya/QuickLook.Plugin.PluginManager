@@ -135,10 +135,15 @@ namespace QuickLook.Plugin.PluginManager
             if (info.Success)
             {
                 DataRootText.Text = Loc.Get("Msg_DataRoot") + ": " + info.DataRoot;
+                DataRootText.ToolTip = "source=" + info.Source
+                    + (string.Equals(info.CanonicalDataRoot, info.DataRoot, StringComparison.OrdinalIgnoreCase)
+                        ? ""
+                        : "\ncanonical=" + info.CanonicalDataRoot);
             }
             else
             {
                 DataRootText.Text = Loc.Get("Msg_NoDataRoot");
+                DataRootText.ToolTip = "source=" + (info.Source ?? "none") + (string.IsNullOrEmpty(info.Error) ? "" : "\n" + info.Error);
                 SetStatus(Loc.Get("Status_NoDataRoot"));
             }
 
@@ -1131,7 +1136,12 @@ namespace QuickLook.Plugin.PluginManager
         {
             var sb = new System.Text.StringBuilder();
             sb.AppendLine("QuickLook Host: " + (SelfVersionText.Text ?? ""));
-            sb.AppendLine("DataRoot: " + (DataRootResolver.DataRoot ?? ""));
+            var rootInfo = DataRootResolver.Resolve();
+            sb.AppendLine("DataRoot: " + (rootInfo.Success ? rootInfo.DataRoot : ""));
+            sb.AppendLine("DataRoot source: " + (rootInfo.Source ?? "none"));
+            if (rootInfo.Success && !string.IsNullOrEmpty(rootInfo.CanonicalDataRoot)
+                && !string.Equals(rootInfo.CanonicalDataRoot, rootInfo.DataRoot, StringComparison.OrdinalIgnoreCase))
+                sb.AppendLine("DataRoot canonical: " + rootInfo.CanonicalDataRoot);
             sb.AppendLine("Installed Plugins (" + _installed.Count + "):");
             foreach (var p in _installed)
                 sb.AppendLine("  - " + p.DisplayName + " [" + p.TypeText + "] " + p.DisplayVersion + (p.HasUpdate ? " -> " + p.LatestVersion : ""));

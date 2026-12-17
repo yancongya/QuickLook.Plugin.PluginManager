@@ -6,6 +6,13 @@
 # Build
 dotnet build -c Release
 
+# Automated tests (net462 console runner; exit code 0 = all pass)
+dotnet run -c Release --project Tests/QuickLook.Plugin.PluginManager.Tests/QuickLook.Plugin.PluginManager.Tests.csproj
+
+# Windows host smoke test: drives the installed QuickLook through its named pipe
+# (QuickLook.App.Pipe.<SID>); QuickLook must be running; pops each preview briefly
+powershell -ExecutionPolicy Bypass -File Scripts/test-host.ps1
+
 # Package (CI calls Scripts/build.ps1 -SkipBuild -SkipVersion; naming lives only in build.ps1)
 powershell -ExecutionPolicy Bypass -File Scripts/pack-zip.ps1
 ```

@@ -107,10 +107,13 @@
    - 同上，找 QuickLook.Common 程序集
    - DataRoot = LocalDataPath
 
-3. 最后回退：自身程序集位置
+3. 自身程序集位置反推（商店版 / 便携版等反射拿不到 QuickLook 程序集场景）
    - 插件通常位于 {DataRoot}\QuickLook.Plugin\{Namespace}\
    - 取 Assembly.GetExecutingAssembly().Location 的上两级
-   - 必须验证 {candidate}\QuickLook.Plugin 存在
+   - 必须验证 {candidate}\QuickLook.Plugin 存在，且本插件程序集确实在 {candidate}\QuickLook.Plugin\ 之下
+   - 不满足布局时不采用（避免把程序目录当数据根）
+
+4. 最后回退：%APPDATA%\pooi.moe\QuickLook（仅当上面都无效；来源标记 "fallback"）
 ```
 
 验证条件（宁严勿松）：
@@ -124,6 +127,10 @@
 - 路径规范化：`Path.GetFullPath`、去掉末尾分隔符、`OrdinalIgnoreCase` 比较
 - 边界判断：`path == root || path.StartsWith(root + "\\")`，避免 `C:\...\QuickLook2` 误命中
 - 若候选根等于 `QuickLook.App.AppPath`，拒绝（插件被手动装进内置目录时，不要把程序目录当数据根）
+- 真实路径解析：字符串比对不中时，用 `GetFinalPathNameByHandleW` 解析 junction / symlink / subst / 8.3 短名后再比一次（含缓存），
+  解析目标不存在时递归解析父目录再拼回名字；长路径加 `\\?\` 前缀
+- 解析结果写入 `{root}\PluginManager\manager.log`（无 root 写 `%TEMP%\QuickLook.PluginManager\manager.log`），
+  面板「复制诊断信息」附带 `DataRoot source` 与 `DataRoot canonical`
 - 首次解析成功后静态缓存；`CanHandle` 里不要做磁盘 I/O
 
 ### 2.2 数据根常见内容
