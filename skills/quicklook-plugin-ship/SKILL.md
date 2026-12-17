@@ -1,7 +1,7 @@
 ---
 name: quicklook-plugin-ship
-description: 开发、维护、核对与交付 QuickLook 插件；用于 PAG、SVGA、AlphaVideo 和原生 WPF 插件管理器的主程序、落地页、文档、README 双语模板与截图/演示视频资源、打包流水线、仓库 About 区元数据与通知订阅、Release 双语文案与 CI 门禁、Windows 宿主自动冒烟测试、Skills 同步对齐。触发于复制插件模板、制作同系列落地页、重写或排版 README、打包 qlplugin、检查版本与发布差异、补齐仓库简介官网与 topics、写或核对 Release 说明、同步插件开发规范、自动验证真实 QuickLook 宿主预览。不把网页演示验收当成 Windows 宿主验收。
-version: 2.4.1
+description: 开发、维护、核对与交付 QuickLook 插件；用于 PAG、SVGA、AlphaVideo 和原生 WPF 插件管理器的主程序、落地页、文档、README 双语模板与截图/GitHub 附件内嵌演示视频资源、打包流水线、仓库 About 区元数据与通知订阅、Release 双语文案与 CI 门禁、Windows 宿主自动冒烟测试、Skills 同步对齐。触发于复制插件模板、制作同系列落地页、重写或排版 README、打包 qlplugin、检查版本与发布差异、补齐仓库简介官网与 topics、写或核对 Release 说明、同步插件开发规范、自动验证真实 QuickLook 宿主预览。不把网页演示验收当成 Windows 宿主验收。
+version: 2.4.2
 ---
 
 # QuickLook 插件全链路对齐
@@ -43,9 +43,10 @@ version: 2.4.1
 - **开头再放「相关仓库」表**：固定列总管仓库 `quicklook-workspace`、规范仓库 `quicklook-plugin-ship`、同系列三个插件仓与 QuickLook 官方宿主，并各带一句定位。
 - **固定章节顺序**：简介（含落地页地址）→ 功能特性 → 界面预览 → 安装（下载精确 `.qlplugin`、空格预览、官方安装器、重启）→ 使用方法（入口步骤 + 操作/快捷键表）→ 注意事项 → 系统要求 → 从源码构建（含自动测试入口）→ 项目结构 → 反馈 → 更新日志 → 版权与许可。
 - **注意事项必须写真实边界**：路由限制（如 Manager 不接管 `.qlplugin`）、未实测环境（如 Store 版数据目录）、已合入 `master` 但未发版的修复要注明 `Unreleased`、只读操作与显式写操作分开写（清空日志会截断文件）、热更新/卸载的重启语义；不得空泛或夸大。
-- **资源只用落地页同源 `docs/assets/`**：界面预览放真实面板截图（`real-tab-*.png` 等，2×2 表格即可）；与网页 mockup 区分并如实标注，没有真实截图就不拿示意图冒充实拍。展示视频统一命名 `docs/assets/showcase.mp4`。
-- **正文媒体只用标准 Markdown 引用**：截图与视频用 `![alt](docs/assets/...)` 与 `[▶ showcase.mp4](docs/assets/showcase.mp4)`；除顶部居中 Logo/勋章/语言切换的 `<p align="center">` 外不要用原始 HTML（部分本地 Markdown 渲染视图会过滤原始 HTML，导致图片/视频空白；这类视图也会隐藏顶部 HTML 块，验收以 GitHub 为准）。
-- **演示视频入库前处理**：`ffmpeg -i in.mp4 -c copy -an -movflags +faststart docs/assets/showcase.mp4`（无损重封装、去掉实测静音的 AAC 轨、索引前置），跑一次 `ffmpeg -v error -i out.mp4 -f null -` 校验可解码，再删源文件。README 用 Markdown 链接（VS Code 外部播放器 / GitHub blob 播放页）；不要假设 GitHub 会内嵌 repo 相对路径的 `<video>`。
+- **资源只用落地页同源 `docs/assets/`**：界面预览放真实面板截图（`real-tab-*.png` 等，2×2 表格即可）；与网页 mockup 区分并如实标注，没有真实截图就不拿示意图冒充实拍。演示视频源文件统一命名 `docs/assets/showcase.mp4`（供落地页与本地预览，不删除）。
+- **截图用标准 Markdown**：`![alt](docs/assets/...)`；不要用原始 HTML `<img>`（部分本地 Markdown 渲染视图会过滤原始 HTML，导致图片空白）。顶部居中 Logo/勋章/语言切换的 `<p align="center">` 是唯一例外，本地扩展可能隐藏该块，验收以 GitHub 为准。
+- **演示视频必须用 GitHub 附件 URL 才能内嵌播放**：GitHub README 不支持 repo 相对路径 `.mp4` 内嵌，`[▶ showcase.mp4](docs/assets/showcase.mp4)` 只会渲染成普通链接。把 `docs/assets/showcase.mp4` 上传为 GitHub 附件（README 网页编辑器拖入，或 `gh attach .\docs\assets\showcase.mp4 -R <owner>/<repo>` 取得 URL 并提交 README），将 `https://github.com/user-attachments/assets/<uuid>` **单独成行**（前后留空行）放在界面预览说明下面；不要包成 Markdown 链接，也不要手写 `<video>`。提交后验收 GitHub README 页面 HTML 出现 `<video ... controls>` 且其签名视频源返回 200；不要用匿名 `curl` 直连 `user-attachments` URL 判断失效（可能返回 404，页面渲染时才生成可访问的签名源）。
+- **演示视频入库前处理**：`ffmpeg -i in.mp4 -c copy -an -movflags +faststart docs/assets/showcase.mp4`（无损重封装、去掉实测静音的 AAC 轨、索引前置），跑一次 `ffmpeg -v error -i out.mp4 -f null -` 校验可解码，再删源文件。
 
 ## 4. 同系列落地页
 
@@ -93,12 +94,15 @@ About 区（description / website / topics）是插件被发现的第一层。�
 
 ## 8. Release 说明与 CI 门禁
 
-四仓 build.yml 现在走 softprops/action-gh-release@v2 + generate_release_notes: true，正文只剩一行 Full Changelog，这就是"发布说明简陋"的根因。改为「文案入库 + CI 校验 + body_path 发布」，与 iSparta 的 .github/release-notes 目录加 release.yml 同构，模板见 templates/release-notes.md。
+PluginManager v1.3.0 已落地完整基准实现（2026-12），其余三仓按同一结构迁移；结构源自 iSparta 的 `.github/release-notes` + `release.yml`。不要用 `softprops/action-gh-release@v2` 的 `generate_release_notes: true` 省事——正文只剩一行 Full Changelog，这就是"发布说明简陋"的根因。改为「文案入库 + CI 校验 + body_path 发布」，模板见 templates/release-notes.md。
+
+- **参考实现（PluginManager）**：文案 `.github/release-notes/<tag>.md`；`Scripts/release-notes-scope.js` 复算用户可见提交数；`Scripts/assemble-release-notes.js` 校验双语结构、注入安装表与 compare 链接并自检；`.github/workflows/build.yml` 在 tag 的 build job 先跑 `node Scripts/release-notes-scope.js $tag --check`（在 update-version/打包之前），独立 `release-notes` job 再跑 scope + assemble 并上传 `release-notes.md` 产物，`publish` 必须 `needs: [build, test, release-notes]`，使用 `body_path: release-notes.md` + `generate_release_notes: false`。
+- **本地验证**：`node Scripts/release-notes-scope.js vX.Y.Z --check` 与 `node Scripts/assemble-release-notes.js --tag vX.Y.Z --repo <owner>/<repo>`（也支持环境变量 `TAG` / `REPO`）；脚本生成的 `release-notes.md` 是临时产物，验证完删除，不提交。
 
 - 文案独立于 commit：每条 `.github/release-notes/<tag>.md`，由模板复制改名，与代码一起提交。文件缺失必须在版本号写入、commit、tag 之前失败，不允许先发版后补文案。
 - 双语结构固定，缺一段即失败：中文 `## 更新到 {{TAG}}` + 3–6 条用户可感知的概要 → `<details><summary>详细说明</summary>` 内分「新增 / 修复 / 体验优化」（无内容删节）→ `<!-- RELEASE_SCOPE: N -->` → `<!-- RELEASE_INSTALLERS -->` → `<!-- RELEASE_CHANGELOG -->` → `</details>` → `<!-- RELEASE_EN_START -->` `## Update to {{TAG}}` + 英文概要 `<!-- RELEASE_EN_END -->`。
 - 中英概要条数必须相等，中文 3–6 条。英文写同一批收益，不增不减；不做逐字机翻腔，也不在英文段另起产品承诺。
-- 覆盖度门禁：写文案前先列出上一版 tag..本版的用户可见提交，逐条确认已体现在文案后，把 `<!-- RELEASE_SCOPE: N -->` 写成真实数字。`chore(release)`、Merge、版本 bump 与 preview/guard/mockup/mock 这类内部提交不计入；CI 独立复算，对不上即中止发版。参考实现是 iSparta 的 scripts/release-notes-scope.js（`--check`）。
+- 覆盖度门禁：写文案前先列出上一版 tag..本版的用户可见提交，逐条确认已体现在文案后，把 `<!-- RELEASE_SCOPE: N -->` 写成真实数字。`chore(release)`、Merge、版本 bump 与 preview/guard/mockup/mock 这类内部提交不计入；CI 独立复算，对不上即中止发版。实现见 PluginManager 的 `Scripts/release-notes-scope.js`（`--check`，早期参考 iSparta）。
 - 安装表与变更链接由 CI 注入，不手写死：`RELEASE_INSTALLERS` 替换为「Platform / 平台 | File / 文件 | Notes / 说明」表，指向本 tag 的 `.qlplugin` 资产（精确程序集名）并写明安装与重启要求；`RELEASE_CHANGELOG` 替换为 `compare/<prev>...<tag>` 链接。拼装后仍残留占位符即失败。
 - 发布用 `body_path` 传拼装后的正文，并显式 `generate_release_notes: false`，避免自动 What's Changed 与编辑文案混排。
 - 拼装后再自检一遍：中英标题、详细说明块、安装表至少 1 行资产、changelog 链接，缺一即失败。dry-run 也要跑这一步，日志里的 PASS 才是"真实正文可用"的证据。

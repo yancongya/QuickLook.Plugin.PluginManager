@@ -1,4 +1,5 @@
-<!-- Bilingual README template (English). Mirror README.skeleton.md section-for-section: same count, order and links. Only claim features proven by source/releases. -->
+<!-- Bilingual README template (English). Mirror README.skeleton.md section-for-section: same count, order and links. Only claim features proven by source/releases.
+     Demo video: keep docs/assets/showcase.mp4 in the repo; before publishing, upload it as a GitHub attachment (drag into the README editor or use gh attach), then replace {video-asset-uuid} below with the user-attachments URL on its own line. Do not use a plain [▶ showcase.mp4](docs/assets/showcase.mp4) link. -->
 # QuickLook.Plugin.{ProductName}
 
 <p align="center">
@@ -37,7 +38,9 @@ One-line positioning ({FormatFullName} / data folder) + landing page URL: https:
 
 ## Screenshots
 
-These images share the `docs/assets/` files used by the landing page and are real screenshots of the panel (mark mockups as mockups if no real screenshots exist). There is also an {N}-second demo video: [▶ showcase.mp4](docs/assets/showcase.mp4) ({what it shows}).
+These images share the `docs/assets/` files used by the landing page and are real screenshots of the panel (mark mockups as mockups if no real screenshots exist). There is also an {N}-second demo video ({what it shows}):
+
+https://github.com/user-attachments/assets/{video-asset-uuid}
 
 | {Tab/scene 1} | {Tab/scene 2} |
 | --- | --- |

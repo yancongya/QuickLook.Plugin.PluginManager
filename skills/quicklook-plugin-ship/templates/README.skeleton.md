@@ -1,4 +1,6 @@
-<!-- README 双语模板（简体中文）。与 README.en.skeleton.md 同节数、同顺序、同链接；所有功能只写源码/发布已证明的项。 -->
+<!-- README 双语模板（简体中文）。与 README.en.skeleton.md 同节数、同顺序、同链接；所有功能只写源码/发布已证明的项。
+     演示视频：源文件保留在 docs/assets/showcase.mp4；发布前上传为 GitHub 附件（README 编辑器拖入或 gh attach），
+     把 user-attachments URL 单独成行替换下方 {video-asset-uuid}，不要用 [▶ showcase.mp4](docs/assets/showcase.mp4) 普通链接。 -->
 # QuickLook.Plugin.{ProductName}
 
 <p align="center">
@@ -37,7 +39,9 @@
 
 ## 界面预览
 
-以下图片与在线介绍页共用 `docs/assets/` 资源，均为真实面板截图（没有就写示意图并标注）。另有约 {N} 秒的实机演示视频：[▶ showcase.mp4](docs/assets/showcase.mp4)（{演示内容}）。
+以下图片与在线介绍页共用 `docs/assets/` 资源，均为真实面板截图（没有就写示意图并标注）。另有约 {N} 秒的实机演示视频（{演示内容}）：
+
+https://github.com/user-attachments/assets/{video-asset-uuid}
 
 | {页签/场景 1} | {页签/场景 2} |
 | --- | --- |

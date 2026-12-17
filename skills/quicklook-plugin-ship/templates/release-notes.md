@@ -1,4 +1,5 @@
 <!-- 复制为 .github/release-notes/v<X.Y.Z>.md 再填写，{{TAG}} 由 CI 替换成 vX.Y.Z。
+     参考实现：PluginManager 的 Scripts/release-notes-scope.js / Scripts/assemble-release-notes.js 与 .github/workflows/build.yml（release-notes job）。
      先确定 WebView2 播放器 / 原生 WPF 管理路线，只写源码已证明的能力与依赖。
      本 tag 的资产是精确程序集名的 .qlplugin；Manager 走数据目录，不产出播放器类资产。 -->
 ## 更新到 {{TAG}}

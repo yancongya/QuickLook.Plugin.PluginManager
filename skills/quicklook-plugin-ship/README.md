@@ -12,7 +12,8 @@ QuickLook 四类插件的开发、落地页、文档、打包发布和规范同�
 - scripts/sync_replicas.py：默认 dry-run、基线冲突保护的副本同步。
 - references/scenarios.md：回归情景。
 - templates/host-smoke-test.ps1：真实 QuickLook 宿主的命名管道冒烟脚本模板（SKILL.md §9）。
-- templates/README.skeleton.md / templates/README.en.skeleton.md：双语拆分的 README 模板（SKILL.md §3.1）。
+- templates/README.skeleton.md / templates/README.en.skeleton.md：双语拆分的 README 模板，含 GitHub 附件 URL 内嵌演示视频写法（SKILL.md §3.1）。
+- templates/release-notes.md：Release 双语文案模板与 CI 拼装占位符（SKILL.md §8，参考实现见 PluginManager）。
 
 ## 使用和同步
 
