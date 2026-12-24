@@ -42,7 +42,7 @@
             <Setter Property="Background" Value="{DynamicResource PanelButton}" />
             <Setter Property="Foreground" Value="{DynamicResource PanelForeground}" />
             <Setter Property="BorderBrush" Value="{DynamicResource PanelBorder}" />
-            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="10,5" />
             <Setter Property="Margin" Value="0,0,6,0" />
             <Setter Property="Cursor" Value="Hand" />
@@ -58,6 +58,53 @@
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PanelButtonHover}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.8" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="BoolToggleButton" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource PanelButton}" />
+            <Setter Property="Foreground" Value="{DynamicResource PanelForeground}" />
+            <Setter Property="Padding" Value="9,4" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="4"
+                                Padding="{TemplateBinding Padding}">
+                            <StackPanel Orientation="Horizontal">
+                                <Border x:Name="Box" Width="14" Height="14" CornerRadius="3"
+                                        Background="{DynamicResource PanelCard}"
+                                        BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1"
+                                        Margin="0,0,7,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="Check" Text="&#xE73E;"
+                                               FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                               FontSize="10" Foreground="{DynamicResource PanelAccentText}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Visibility="Collapsed" />
+                                </Border>
+                                <ContentPresenter VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsOn}" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource PanelAccent}" />
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource PanelAccent}" />
+                                <Setter TargetName="Check" Property="Visibility" Value="Visible" />
+                            </DataTrigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PanelButtonHover}" />
                             </Trigger>
@@ -185,7 +232,8 @@
         </Style>
 
         <Style x:Key="Pill" TargetType="Border">
-            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Padding" Value="8,2" />
             <Setter Property="Margin" Value="0,0,6,0" />
             <Setter Property="Background" Value="{DynamicResource PanelButton}" />
@@ -867,11 +915,6 @@
                         <TextBlock Text="{loc:Loc Key=Config_Hint}" Style="{StaticResource MutedText}"
                                    TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                            <CheckBox x:Name="ChkOnlyErrors" Checked="ChkOnlyErrors_Changed" Unchecked="ChkOnlyErrors_Changed"
-                                      VerticalAlignment="Center" Margin="0,0,10,0"
-                                      Foreground="{DynamicResource PanelForeground}">
-                                <TextBlock Text="{loc:Loc Key=Chk_OnlyErrors}" FontSize="12" />
-                            </CheckBox>
                             <Button Click="CopyDiagnostics_Click" Style="{StaticResource ToolButton}" Margin="0" Padding="10,4">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE8C8;" Style="{StaticResource Glyph}" FontSize="12" Margin="0,0,5,0" />
@@ -896,9 +939,14 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Padding="11,9"
-                                                Margin="0,0,0,8" Cursor="Hand"
-                                                MouseLeftButtonUp="ConfigCard_Click" Tag="{Binding}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding GroupHeader}"
+                                                       Visibility="{Binding HasGroupHeader, Converter={StaticResource BoolToVis}}"
+                                                       Style="{StaticResource MutedText}" FontSize="11" FontWeight="SemiBold"
+                                                       Margin="2,4,0,5" />
+                                            <Border Padding="11,9"
+                                                    Margin="0,0,0,8" Cursor="Hand"
+                                                    MouseLeftButtonUp="ConfigCard_Click" Tag="{Binding}">
                                         <Border.Style>
                                             <Style TargetType="Border" BasedOn="{StaticResource Card}">
                                                 <Setter Property="BorderBrush" Value="{DynamicResource PanelBorder}" />
@@ -971,7 +1019,8 @@
                                             </StackPanel>
                                         </StackPanel>
                                     </Border>
-                                </DataTemplate>
+                                        </StackPanel>
+                                    </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                         </ScrollViewer>
@@ -987,13 +1036,316 @@
                                 </ControlTemplate>
                             </GridSplitter.Template>
                         </GridSplitter>
-                        <TextBox x:Name="ConfigText" Grid.Column="2" IsReadOnly="True"
-                                 VerticalContentAlignment="Top"
-                                 AcceptsReturn="True" TextWrapping="NoWrap" FontFamily="Consolas" FontSize="12"
-                                 Background="{DynamicResource PanelCard}"
-                                 Foreground="{DynamicResource PanelForeground}"
-                                 BorderBrush="{DynamicResource PanelBorder}"
-                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
+                        <Grid Grid.Column="2">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <Grid Grid.Row="0" Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="ConfigBackButton" Click="ConfigBack_Click" Visibility="Collapsed"
+                                        Style="{StaticResource SmallIconButton}" VerticalAlignment="Top"
+                                        ToolTip="{loc:Loc Key=Config_Back}" Margin="0,0,6,0">
+                                    <TextBlock Text="&#xE72B;" Style="{StaticResource Glyph}" FontSize="12" />
+                                </Button>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock x:Name="ConfigViewerTitle" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource PanelForeground}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock x:Name="ConfigViewerMeta" Style="{StaticResource MutedText}"
+                                               Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <Button Grid.Column="2" Click="ConfigViewerRefresh_Click"
+                                        Style="{StaticResource SmallIconButton}" VerticalAlignment="Top" Margin="6,0,0,0"
+                                        ToolTip="{loc:Loc Key=Config_Refresh}">
+                                    <TextBlock Text="&#xE72C;" Style="{StaticResource Glyph}" FontSize="12" />
+                                </Button>
+                            </Grid>
+
+                            <WrapPanel Grid.Row="1" Margin="0,0,0,6">
+                                <Grid x:Name="ConfigSearchPanel" Visibility="Collapsed" Margin="0,0,8,4">
+                                    <TextBox x:Name="ConfigSearchBox" Width="150" Padding="6,3,6,3"
+                                             TextChanged="ConfigSearchBox_TextChanged"
+                                             Background="{DynamicResource PanelCard}"
+                                             Foreground="{DynamicResource PanelForeground}"
+                                             BorderBrush="{DynamicResource PanelBorder}" FontSize="12" />
+                                    <TextBlock x:Name="ConfigSearchPlaceholder" Text="{loc:Loc Key=Config_SearchHint}"
+                                               IsHitTestVisible="False" VerticalAlignment="Center"
+                                               Margin="7,0,0,0" Style="{StaticResource MutedText}" />
+                                </Grid>
+                                <CheckBox x:Name="ChkOnlyErrors" Visibility="Collapsed"
+                                          Checked="ChkOnlyErrors_Changed" Unchecked="ChkOnlyErrors_Changed"
+                                          VerticalAlignment="Center" Margin="0,0,10,4"
+                                          Foreground="{DynamicResource PanelForeground}">
+                                    <TextBlock Text="{loc:Loc Key=Chk_OnlyErrors}" FontSize="12" />
+                                </CheckBox>
+                                <Button x:Name="BtnConfigMode" Click="BtnConfigMode_Click" Visibility="Collapsed"
+                                        Style="{StaticResource ToolButton}" Padding="8,3" Margin="0,0,6,4" FontSize="12">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE8A5;" Style="{StaticResource Glyph}" FontSize="12" Margin="0,0,5,0" />
+                                        <TextBlock x:Name="BtnConfigModeText" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="BtnCopyStructured" Click="BtnCopyStructured_Click" Visibility="Collapsed"
+                                        Style="{StaticResource ToolButton}" Padding="8,3" Margin="0,0,6,4" FontSize="12">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE8C8;" Style="{StaticResource Glyph}" FontSize="12" Margin="0,0,5,0" />
+                                        <TextBlock Text="{loc:Loc Key=Config_CopyJson}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </WrapPanel>
+
+                            <StackPanel Grid.Row="2">
+                                <Border x:Name="ConfigNoticeBar" Visibility="Collapsed"
+                                        Background="{DynamicResource PanelWarnBg}" CornerRadius="4"
+                                        Padding="8,6" Margin="0,0,0,6">
+                                    <TextBlock x:Name="ConfigNoticeText" Foreground="{DynamicResource PanelWarn}"
+                                               FontSize="12" TextWrapping="Wrap" />
+                                </Border>
+                                <Border x:Name="ConfigRawInfoBar" Visibility="Collapsed"
+                                        Background="{DynamicResource PanelCard}"
+                                        BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1"
+                                        CornerRadius="4" Padding="10,7" Margin="0,0,0,6">
+                                    <TextBlock x:Name="ConfigRawInfoText" FontSize="12" LineHeight="18"
+                                               TextWrapping="Wrap"
+                                               Foreground="{DynamicResource PanelSecondary}" />
+                                </Border>
+                            </StackPanel>
+
+                            <Grid Grid.Row="3">
+                                <ScrollViewer x:Name="ConfigStructuredScroll" Visibility="Collapsed"
+                                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel>
+                                        <Border Background="{DynamicResource PanelCard}"
+                                                BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1"
+                                                CornerRadius="4" Padding="12,10" Margin="0,0,0,8">
+                                            <StackPanel>
+                                                <TextBlock x:Name="ConfigOverviewSummary" TextWrapping="Wrap"
+                                                           Foreground="{DynamicResource PanelForeground}"
+                                                           FontSize="12" LineHeight="19" />
+                                                <WrapPanel Margin="0,8,0,0">
+                                                    <Border Style="{StaticResource Pill}" Margin="0,0,5,4">
+                                                        <TextBlock x:Name="ConfigOverviewFieldsChip" Style="{StaticResource PillText}" />
+                                                    </Border>
+                                                    <Border Style="{StaticResource Pill}" Margin="0,0,5,4">
+                                                        <TextBlock x:Name="ConfigOverviewReadOnlyChip" Style="{StaticResource PillText}" />
+                                                    </Border>
+                                                    <Border Style="{StaticResource Pill}" Margin="0,0,5,4">
+                                                        <TextBlock x:Name="ConfigOverviewSizeChip" Style="{StaticResource PillText}" />
+                                                    </Border>
+                                                    <Border Style="{StaticResource Pill}" Margin="0,0,5,4">
+                                                        <TextBlock x:Name="ConfigOverviewEncodingChip" Style="{StaticResource PillText}" />
+                                                    </Border>
+                                                    <Border Style="{StaticResource Pill}" Margin="0,0,5,4">
+                                                        <TextBlock x:Name="ConfigOverviewModifiedChip" Style="{StaticResource PillText}" />
+                                                    </Border>
+                                                </WrapPanel>
+                                            </StackPanel>
+                                        </Border>
+                                        <Border x:Name="ConfigRowsCard" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1"
+                                                CornerRadius="4" Background="{DynamicResource PanelCard}">
+                                        <ItemsControl x:Name="ConfigRows">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border BorderBrush="{DynamicResource PanelBorder}"
+                                                            BorderThickness="0,0,0,1" Padding="12,10">
+                                                        <StackPanel>
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="*" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <StackPanel>
+                                                                    <TextBlock Text="{Binding FriendlyName}"
+                                                                               FontWeight="SemiBold" FontSize="13"
+                                                                               Foreground="{DynamicResource PanelForeground}"
+                                                                               TextWrapping="Wrap" />
+                                                                    <TextBlock Text="{Binding Key}" FontFamily="Consolas"
+                                                                               FontSize="11" Margin="0,2,0,0"
+                                                                               Foreground="{DynamicResource PanelSecondary}"
+                                                                               TextWrapping="Wrap" />
+                                                                </StackPanel>
+                                                                <Border Grid.Column="1" Style="{StaticResource Pill}"
+                                                                        VerticalAlignment="Top" Margin="8,0,0,0">
+                                                                    <TextBlock Text="{Binding BadgeText}" Style="{StaticResource PillText}" />
+                                                                </Border>
+                                                            </Grid>
+                                                            <WrapPanel Margin="0,8,0,0"
+                                                                        Visibility="{Binding IsBoolean, Converter={StaticResource BoolToVis}}">
+                                                                <Button Tag="{Binding}" Click="ConfigBoolToggle_Click"
+                                                                        Style="{StaticResource BoolToggleButton}"
+                                                                        ToolTip="{loc:Loc Key=Config_BoolToggleTip}">
+                                                                    <TextBlock Text="{Binding ValueText}" FontWeight="SemiBold"
+                                                                               FontSize="12" Foreground="{DynamicResource PanelForeground}" />
+                                                                </Button>
+                                                                <TextBlock Text="{Binding ValueDetail}" Margin="8,0,0,0"
+                                                                           VerticalAlignment="Center"
+                                                                           Style="{StaticResource MutedText}" FontFamily="Consolas"
+                                                                           FontSize="11" />
+                                                            </WrapPanel>
+                                                            <WrapPanel Margin="0,8,0,0"
+                                                                        Visibility="{Binding IsEnum, Converter={StaticResource BoolToVis}}">
+                                                                <Button Tag="{Binding}" Click="ConfigEnumCycle_Click"
+                                                                        Style="{StaticResource ToolButton}"
+                                                                        Padding="9,4" Margin="0"
+                                                                        ToolTip="{loc:Loc Key=Config_EnumToggleTip}">
+                                                                    <StackPanel Orientation="Horizontal">
+                                                                        <TextBlock Text="{Binding ValueText}" FontWeight="SemiBold"
+                                                                                   FontSize="12" VerticalAlignment="Center"
+                                                                                   Foreground="{DynamicResource PanelForeground}" />
+                                                                        <TextBlock Text="&#xE76C;" Style="{StaticResource Glyph}"
+                                                                                   FontSize="10" Margin="7,0,0,0"
+                                                                                   Foreground="{DynamicResource PanelSecondary}" />
+                                                                    </StackPanel>
+                                                                </Button>
+                                                                <TextBlock Text="{Binding ValueDetail}" Margin="8,0,0,0"
+                                                                           VerticalAlignment="Center"
+                                                                           Style="{StaticResource MutedText}" FontFamily="Consolas"
+                                                                           FontSize="11" />
+                                                            </WrapPanel>
+                                                            <WrapPanel Margin="0,8,0,0"
+                                                                        Visibility="{Binding IsPlainValue, Converter={StaticResource BoolToVis}}">
+                                                                <TextBlock Text="{Binding ValueText}" FontWeight="SemiBold"
+                                                                           FontSize="13" VerticalAlignment="Center"
+                                                                           Foreground="{DynamicResource PanelForeground}"
+                                                                           TextWrapping="Wrap" />
+                                                                <TextBlock Text="{Binding ValueDetail}" Margin="8,0,0,0"
+                                                                           VerticalAlignment="Center"
+                                                                           Style="{StaticResource MutedText}" FontFamily="Consolas"
+                                                                           FontSize="11"
+                                                                           Visibility="{Binding HasValueDetail, Converter={StaticResource BoolToVis}}" />
+                                                            </WrapPanel>
+                                                            <ItemsControl ItemsSource="{Binding VisibleItems}"
+                                                                          Margin="0,8,0,0"
+                                                                          Visibility="{Binding IsList, Converter={StaticResource BoolToVis}}">
+                                                                <ItemsControl.ItemsPanel>
+                                                                    <ItemsPanelTemplate>
+                                                                        <WrapPanel />
+                                                                    </ItemsPanelTemplate>
+                                                                </ItemsControl.ItemsPanel>
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate>
+                                                                        <Border Style="{StaticResource Pill}" Margin="0,0,5,5">
+                                                                            <TextBlock Text="{Binding}" Style="{StaticResource PillText}"
+                                                                                       FontFamily="Consolas" />
+                                                                        </Border>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                            <TextBlock Text="{Binding Description}" Margin="0,6,0,0"
+                                                                       TextWrapping="Wrap" FontSize="12" LineHeight="18"
+                                                                       Foreground="{DynamicResource PanelSecondary}"
+                                                                       Visibility="{Binding HasDescription, Converter={StaticResource BoolToVis}}" />
+                                                            <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                                                                <TextBlock Text="{Binding HintText}" Style="{StaticResource MutedText}"
+                                                                           VerticalAlignment="Center" Margin="0,0,8,0"
+                                                                           TextWrapping="Wrap" />
+                                                                <Button Tag="{Binding}" Click="ConfigRowToggle_Click"
+                                                                        Visibility="{Binding IsExpandable, Converter={StaticResource BoolToVis}}"
+                                                                        Style="{StaticResource ToolButton}"
+                                                                        Padding="7,2" Margin="0" FontSize="11">
+                                                                    <TextBlock Text="{Binding ToggleText}" />
+                                                                </Button>
+                                                            </StackPanel>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        </Border>
+                                    </StackPanel>
+                                </ScrollViewer>
+
+                                <ScrollViewer x:Name="ConfigDirectoryScroll" Visibility="Collapsed"
+                                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsControl x:Name="ConfigDirectoryItems">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Style="{StaticResource Card}" Padding="10,8" Margin="0,0,0,6"
+                                                        Cursor="Hand" MouseLeftButtonUp="ConfigDirectoryItem_Click" Tag="{Binding}">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Text="{Binding Glyph}" Style="{StaticResource Glyph}"
+                                                                   FontSize="16" Foreground="{DynamicResource PanelSecondary}" />
+                                                        <StackPanel Grid.Column="1" Margin="9,0,8,0">
+                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource PanelForeground}"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding MetaText}" Style="{StaticResource MutedText}"
+                                                                       Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding PurposeText}"
+                                                                       FontSize="12" LineHeight="17" Margin="0,4,0,0"
+                                                                       Foreground="{DynamicResource PanelSecondary}"
+                                                                       TextWrapping="Wrap" />
+                                                        </StackPanel>
+                                                        <Border Grid.Column="2" Style="{StaticResource Pill}">
+                                                            <TextBlock>
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource PillText}">
+                                                                        <Setter Property="Text" Value="{loc:Loc Key=Config_PillFile}" />
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding Kind}" Value="folder">
+                                                                                <Setter Property="Text" Value="{loc:Loc Key=Config_PillDir}" />
+                                                                            </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Kind}" Value="config">
+                                                                                <Setter Property="Text" Value="{loc:Loc Key=Config_PillConfig}" />
+                                                                            </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Kind}" Value="json">
+                                                                                <Setter Property="Text" Value="{loc:Loc Key=Config_PillJson}" />
+                                                                            </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Kind}" Value="log">
+                                                                                <Setter Property="Text" Value="{loc:Loc Key=Config_PillLog}" />
+                                                                                <Setter Property="Foreground" Value="{DynamicResource PanelWarn}" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
+                                                        </Border>
+                                                        <Button Grid.Column="3" Tag="{Binding}" Click="ConfigDirectoryReveal_Click"
+                                                                Style="{StaticResource SmallIconButton}" Margin="6,0,0,0"
+                                                                ToolTip="{loc:Loc Key=Btn_OpenFolder}">
+                                                            <TextBlock Text="&#xE838;" Style="{StaticResource Glyph}" FontSize="12" />
+                                                        </Button>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+
+                                <TextBox x:Name="ConfigText" Visibility="Collapsed" IsReadOnly="True"
+                                         VerticalContentAlignment="Top"
+                                         AcceptsReturn="True" TextWrapping="NoWrap" FontFamily="Consolas" FontSize="12"
+                                         Background="{DynamicResource PanelCard}"
+                                         Foreground="{DynamicResource PanelForeground}"
+                                         BorderBrush="{DynamicResource PanelBorder}"
+                                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
+
+                                <RichTextBox x:Name="LogRichText" Visibility="Collapsed" IsReadOnly="True"
+                                             Background="{DynamicResource PanelCard}"
+                                             Foreground="{DynamicResource PanelForeground}"
+                                             BorderBrush="{DynamicResource PanelBorder}"
+                                             BorderThickness="1" Padding="8" FontFamily="Consolas" FontSize="12"
+                                             VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
+
+                                <TextBlock x:Name="ConfigStructuredEmptyText" Visibility="Collapsed"
+                                           Text="{loc:Loc Key=Config_NoMatch}" Style="{StaticResource MutedText}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Grid>
+                        </Grid>
                     </Grid>
                 </Grid>
             </TabItem>
@@ -1148,7 +1500,7 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBlock x:Name="StatusText" Text="{loc:Loc Key=Status_Ready}"
+            <TextBlock x:Name="StatusText" Text="{loc:Loc Key=StatusBar_Ready}"
                        Style="{StaticResource MutedText}" TextTrimming="CharacterEllipsis"
                        VerticalAlignment="Center" />
             <Grid x:Name="BusySpinner" Grid.Column="1" Width="18" Height="18" Visibility="Collapsed"

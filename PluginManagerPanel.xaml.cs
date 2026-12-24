@@ -4,12 +4,14 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -32,6 +34,11 @@ namespace QuickLook.Plugin.PluginManager
             public bool IsDirectory { get; set; }
             public string SizeText { get; set; }
             public string PurposeText { get; set; }
+            public string GroupHeader { get; set; }
+            public bool HasGroupHeader
+            {
+                get { return !string.IsNullOrWhiteSpace(GroupHeader); }
+            }
 
             public bool IsSelected
             {
@@ -46,6 +53,165 @@ namespace QuickLook.Plugin.PluginManager
             }
 
             public event PropertyChangedEventHandler PropertyChanged;
+        }
+
+        private sealed class ConfigRowItem : INotifyPropertyChanged
+        {
+            private const int CollapsedItemLimit = 12;
+            private readonly List<string> _items;
+            private readonly string _expandText;
+            private readonly string _collapseText;
+            private bool _expanded;
+            private bool _isOn;
+
+            public string Key { get; private set; }
+            public string FriendlyName { get; private set; }
+            public string Description { get; private set; }
+            public string RawValue { get; private set; }
+            public string BadgeText { get; private set; }
+            public string HintText { get; private set; }
+            public string ValueText { get; private set; }
+            public string ValueDetail { get; private set; }
+            public bool IsList { get; private set; }
+            public bool IsBoolean { get; private set; }
+            public bool IsEnum { get; private set; }
+            public bool IsOn
+            {
+                get { return _isOn; }
+                private set
+                {
+                    if (_isOn == value) return;
+                    _isOn = value;
+                    Raise("IsOn");
+                }
+            }
+            public bool IsPlainValue { get { return !IsList && !IsBoolean && !IsEnum; } }
+            public bool HasDescription { get { return !string.IsNullOrWhiteSpace(Description); } }
+            public bool HasValueDetail { get { return !string.IsNullOrWhiteSpace(ValueDetail); } }
+            public bool IsExpandable { get; private set; }
+            public IReadOnlyList<string> VisibleItems { get; private set; }
+            public string ToggleText { get; private set; }
+
+            public ConfigRowItem(string key, string friendlyName, string description, string rawValue, string badge,
+                string valueText, string valueDetail, string hint, List<string> items, string expandText,
+                string collapseText, bool isBoolean = false, bool isEnum = false)
+            {
+                Key = key ?? "";
+                FriendlyName = string.IsNullOrWhiteSpace(friendlyName) ? Key : friendlyName;
+                Description = description ?? "";
+                RawValue = rawValue ?? "";
+                BadgeText = badge ?? "";
+                HintText = hint ?? "";
+                ValueText = valueText ?? "";
+                ValueDetail = valueDetail ?? "";
+                _items = items ?? new List<string>();
+                _expandText = expandText ?? "";
+                _collapseText = collapseText ?? "";
+                IsList = items != null && items.Count > 0;
+                IsBoolean = isBoolean;
+                IsEnum = isEnum;
+                bool parsed;
+                _isOn = IsBoolean && bool.TryParse(RawValue, out parsed) && parsed;
+                IsExpandable = IsList && _items.Count > CollapsedItemLimit;
+                _expanded = !IsExpandable;
+                RefreshVisibleItems();
+                ToggleText = _expanded ? _collapseText : Loc.Format("Config_ExpandAllCount", _items.Count);
+            }
+
+            public void SetBooleanState(bool isOn, string rawValue)
+            {
+                if (!IsBoolean) return;
+                IsOn = isOn;
+                RawValue = rawValue ?? (isOn ? "True" : "False");
+                ValueText = Loc.Get(isOn ? "Config_ValueOn" : "Config_ValueOff");
+                ValueDetail = Loc.Format("Config_RawValue", RawValue);
+                Raise("RawValue");
+                Raise("ValueText");
+                Raise("ValueDetail");
+            }
+
+            public void SetEnumState(string rawValue, string valueText)
+            {
+                if (!IsEnum) return;
+                RawValue = rawValue ?? "";
+                ValueText = valueText ?? RawValue;
+                ValueDetail = Loc.Format("Config_RawValue", RawValue);
+                Raise("RawValue");
+                Raise("ValueText");
+                Raise("ValueDetail");
+            }
+
+            public void Toggle()
+            {
+                if (!IsExpandable) return;
+                _expanded = !_expanded;
+                RefreshVisibleItems();
+                ToggleText = _expanded ? _collapseText : Loc.Format("Config_ExpandAllCount", _items.Count);
+                Raise("ToggleText");
+            }
+
+            public bool Matches(string query)
+            {
+                if (string.IsNullOrWhiteSpace(query)) return true;
+                if (Contains(Key, query) || Contains(FriendlyName, query) || Contains(Description, query)
+                    || Contains(RawValue, query) || Contains(HintText, query) || Contains(BadgeText, query)
+                    || Contains(ValueText, query)) return true;
+                foreach (var item in _items)
+                {
+                    if (Contains(item, query)) return true;
+                }
+                return false;
+            }
+
+            private static bool Contains(string text, string query)
+            {
+                return !string.IsNullOrEmpty(text)
+                       && text.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+            }
+
+            private void RefreshVisibleItems()
+            {
+                if (!IsList)
+                {
+                    VisibleItems = new List<string>();
+                }
+                else if (_expanded || _items.Count <= CollapsedItemLimit)
+                {
+                    VisibleItems = new List<string>(_items);
+                }
+                else
+                {
+                    VisibleItems = _items.Take(CollapsedItemLimit).ToList();
+                }
+                Raise("VisibleItems");
+            }
+
+            private void Raise(string name)
+            {
+                var handler = PropertyChanged;
+                if (handler != null) handler(this, new PropertyChangedEventArgs(name));
+            }
+
+            public event PropertyChangedEventHandler PropertyChanged;
+        }
+
+        private sealed class DirectoryItemView
+        {
+            public string Name { get; set; }
+            public string Path { get; set; }
+            public string Kind { get; set; }
+            public string Glyph { get; set; }
+            public string MetaText { get; set; }
+            public string PurposeText { get; set; }
+        }
+
+        private enum ViewerMode
+        {
+            None,
+            Directory,
+            XmlConfig,
+            JsonFile,
+            Log
         }
 
         /// <summary>可安装页分组头里的缓存提示文字（GroupStyle 模板经 x:Static 绑定到这里）。</summary>
@@ -95,6 +261,17 @@ namespace QuickLook.Plugin.PluginManager
         private ListCollectionView _availableView;
         private TaskCompletionSource<bool> _confirm;
         private string _selectedConfigPath;
+        private readonly List<string> _configReturnStack = new List<string>();
+        private readonly List<ConfigRowItem> _allConfigRows = new List<ConfigRowItem>();
+        private ViewerMode _viewerMode = ViewerMode.None;
+        private bool _xmlStructuredAvailable;
+        private bool _jsonPrettyAvailable;
+        private bool _showRawSource;
+        private bool _suppressConfigSearch;
+        private string _rawFileText = "";
+        private string _prettyFileText = "";
+        private string _structuredJsonText = "";
+        private string _currentCopyText = "";
         private string _handoffPath;
         private List<HotUpdatePlan> _hotUpdatePlans = new List<HotUpdatePlan>();
         private ContextObject _context;
@@ -255,6 +432,10 @@ namespace QuickLook.Plugin.PluginManager
                 if (ThemeButton != null)
                     ThemeButton.ToolTip = Loc.Get(dark ? "Btn_Theme_Light" : "Btn_Theme_Dark");
             }
+
+            if (_viewerMode == ViewerMode.Log && !string.IsNullOrWhiteSpace(_selectedConfigPath)
+                && File.Exists(_selectedConfigPath))
+                RenderLogContent();
         }
 
         private void SetBrush(string key, string color)
@@ -336,9 +517,9 @@ namespace QuickLook.Plugin.PluginManager
             UpdateInstalledEmpty();
 
             if (scan.Errors.Count > 0)
-                SetStatus(Loc.Format("Status_Error", scan.Errors[0]));
+                SetStatus(Loc.Format("StatusBar_Error", scan.Errors[0]));
             else
-                SetStatus(Loc.Get("Status_Ready"));
+                SetStatus(Loc.Get("StatusBar_Ready"));
 
             if (_catalog != null)
             {
@@ -544,7 +725,7 @@ namespace QuickLook.Plugin.PluginManager
                     if (!string.IsNullOrWhiteSpace(result.Error))
                         SetStatus(Loc.Format("Status_CatalogFailed", result.Error));
                     else
-                        SetStatus(Loc.Get("Status_Ready"));
+                        SetStatus(Loc.Get("StatusBar_Ready"));
                 }
                 else
                 {
@@ -998,9 +1179,12 @@ namespace QuickLook.Plugin.PluginManager
 
         private void LoadConfigFiles()
         {
+            _configReturnStack.Clear();
             var items = new List<ConfigItem>();
-            foreach (var dir in _configService.GetUsefulDirectories())
+            var dirs = _configService.GetUsefulDirectories();
+            for (var i = 0; i < dirs.Count; i++)
             {
+                var dir = dirs[i];
                 items.Add(new ConfigItem
                 {
                     DisplayName = dir.Name + "\\",
@@ -1008,20 +1192,37 @@ namespace QuickLook.Plugin.PluginManager
                     IsLog = false,
                     IsDirectory = true,
                     SizeText = FormatBytes(dir.TotalBytes) + " · " + dir.FileCount + " files",
-                    PurposeText = Loc.Get(dir.PurposeKey)
+                    PurposeText = Loc.Get(dir.PurposeKey),
+                    GroupHeader = i == 0 ? Loc.Get("Config_GroupFolders") : null
                 });
             }
 
-            foreach (var file in _configService.GetConfigFiles())
-                items.Add(MakeConfigItem(file, false));
+            var configFiles = _configService.GetConfigFiles();
+            for (var i = 0; i < configFiles.Count; i++)
+            {
+                var item = MakeConfigItem(configFiles[i], false);
+                item.GroupHeader = i == 0 ? Loc.Get("Config_GroupConfigs") : null;
+                items.Add(item);
+            }
 
+            var firstLog = true;
             var logPath = _configService.LogPath;
             if (!string.IsNullOrWhiteSpace(logPath) && File.Exists(logPath))
-                items.Add(MakeConfigItem(logPath, true));
+            {
+                var item = MakeConfigItem(logPath, true);
+                item.GroupHeader = firstLog ? Loc.Get("Config_GroupLogs") : null;
+                firstLog = false;
+                items.Add(item);
+            }
 
             var mgrLog = _configService.ManagerLogPath;
             if (!string.IsNullOrWhiteSpace(mgrLog) && File.Exists(mgrLog))
-                items.Add(MakeConfigItem(mgrLog, true));
+            {
+                var item = MakeConfigItem(mgrLog, true);
+                item.GroupHeader = firstLog ? Loc.Get("Config_GroupLogs") : null;
+                firstLog = false;
+                items.Add(item);
+            }
 
             ConfigCards.ItemsSource = items;
             if (items.Count > 0)
@@ -1032,7 +1233,7 @@ namespace QuickLook.Plugin.PluginManager
             else
             {
                 _selectedConfigPath = null;
-                ConfigText.Text = Loc.Get("Config_NoFiles");
+                ShowMessage(Loc.Get("Config_NoFiles"));
             }
         }
 
@@ -1083,53 +1284,846 @@ namespace QuickLook.Plugin.PluginManager
                     i.IsSelected = ReferenceEquals(i, item);
             }
 
-            _selectedConfigPath = item.Path;
-            RenderSelectedConfigText();
+            _configReturnStack.Clear();
+            ShowConfigPath(item.Path);
         }
 
-        private void RenderSelectedConfigText()
+        private void ConfigBack_Click(object sender, RoutedEventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(_selectedConfigPath))
+            if (_configReturnStack.Count == 0) return;
+            var previous = _configReturnStack[_configReturnStack.Count - 1];
+            _configReturnStack.RemoveAt(_configReturnStack.Count - 1);
+            ShowConfigPath(previous);
+        }
+
+        private void ConfigViewerRefresh_Click(object sender, RoutedEventArgs e)
+        {
+            if (!string.IsNullOrWhiteSpace(_selectedConfigPath))
+                ShowConfigPath(_selectedConfigPath);
+        }
+
+        private void ShowConfigPath(string path)
+        {
+            _selectedConfigPath = path;
+            ResetConfigSearch();
+            ConfigBackButton.Visibility = _configReturnStack.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            if (string.IsNullOrWhiteSpace(path))
             {
-                ConfigText.Text = Loc.Get("Config_NoFiles");
+                ShowMessage(Loc.Get("Config_NoFiles"));
                 return;
             }
-            if (Directory.Exists(_selectedConfigPath))
+            if (Directory.Exists(path))
             {
-                try
-                {
-                    var entries = Directory.GetFileSystemEntries(_selectedConfigPath, "*", SearchOption.TopDirectoryOnly)
-                        .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
-                        .Select(p => (Directory.Exists(p) ? "[DIR]  " : "[FILE] ") + Path.GetFileName(p));
-                    ConfigText.Text = _selectedConfigPath + Environment.NewLine + new string('-', 48) + Environment.NewLine
-                                      + string.Join(Environment.NewLine, entries);
-                }
-                catch (Exception ex)
-                {
-                    ConfigText.Text = "[" + ex.Message + "]";
-                }
+                RenderDirectory(path);
                 return;
             }
-            var raw = _configService.ReadText(_selectedConfigPath);
-            if (_onlyErrors)
+            if (!File.Exists(path))
             {
-                var lines = raw.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None)
-                    .Where(l => l.IndexOf("Exception", StringComparison.OrdinalIgnoreCase) >= 0
-                                || l.IndexOf("Error", StringComparison.OrdinalIgnoreCase) >= 0
-                                || l.IndexOf("Fail", StringComparison.OrdinalIgnoreCase) >= 0);
-                ConfigText.Text = string.Join(Environment.NewLine, lines);
+                ShowMessage(Loc.Get("Config_NoFiles"));
+                return;
+            }
+            if (_configService.IsLogFile(path))
+            {
+                RenderLog(path);
+                return;
+            }
+            if (_configService.IsJsonFile(path))
+            {
+                RenderJson(path);
+                return;
+            }
+            RenderTextOrConfig(path);
+        }
+
+        private void SetViewerHeader(string title, string meta, string tooltip)
+        {
+            ConfigViewerTitle.Text = title ?? "";
+            ConfigViewerMeta.Text = meta ?? "";
+            ConfigViewerMeta.ToolTip = tooltip;
+        }
+
+        private void ShowMessage(string message)
+        {
+            _viewerMode = ViewerMode.None;
+            _selectedConfigPath = null;
+            _showRawSource = false;
+            _xmlStructuredAvailable = false;
+            _jsonPrettyAvailable = false;
+            _currentCopyText = message ?? "";
+            SetViewerHeader("", "", null);
+            ConfigNoticeBar.Visibility = Visibility.Collapsed;
+            ConfigStructuredScroll.Visibility = Visibility.Collapsed;
+            ConfigDirectoryScroll.Visibility = Visibility.Collapsed;
+            LogRichText.Visibility = Visibility.Collapsed;
+            ConfigStructuredEmptyText.Visibility = Visibility.Collapsed;
+            ConfigText.Visibility = Visibility.Visible;
+            ConfigText.Text = message ?? "";
+            ConfigSearchPanel.Visibility = Visibility.Collapsed;
+            BtnConfigMode.Visibility = Visibility.Collapsed;
+            BtnCopyStructured.Visibility = Visibility.Collapsed;
+            ChkOnlyErrors.Visibility = Visibility.Collapsed;
+            ConfigBackButton.Visibility = _configReturnStack.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void RenderDirectory(string path)
+        {
+            _viewerMode = ViewerMode.Directory;
+            _showRawSource = false;
+            _xmlStructuredAvailable = false;
+            _jsonPrettyAvailable = false;
+            _currentCopyText = path;
+
+            var entries = _configService.ListDirectory(path);
+            var views = entries.Select(e => new DirectoryItemView
+            {
+                Name = e.Name,
+                Path = e.Path,
+                Kind = e.Kind,
+                Glyph = e.IsDirectory ? "\uE8B7" : "\uE8A5",
+                MetaText = e.IsDirectory
+                    ? Loc.Format("Config_ItemCount", e.ChildCount)
+                    : FormatBytes(e.SizeBytes) + " · " + e.ModifiedLocal.ToString("yyyy-MM-dd HH:mm"),
+                PurposeText = ResolveDirectoryItemPurpose(e)
+            }).ToList();
+
+            SetViewerHeader(Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) + "\\",
+                path + " · " + Loc.Format("Config_ItemCount", views.Count), path);
+            ConfigDirectoryItems.ItemsSource = views;
+            ConfigNoticeBar.Visibility = views.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            ConfigNoticeText.Text = views.Count == 0 ? Loc.Get("Config_EmptyDir") : "";
+            ConfigDirectoryScroll.Visibility = Visibility.Visible;
+            ConfigStructuredScroll.Visibility = Visibility.Collapsed;
+            ConfigText.Visibility = Visibility.Collapsed;
+            LogRichText.Visibility = Visibility.Collapsed;
+            ConfigStructuredEmptyText.Visibility = Visibility.Collapsed;
+            ConfigSearchPanel.Visibility = Visibility.Collapsed;
+            BtnConfigMode.Visibility = Visibility.Collapsed;
+            BtnCopyStructured.Visibility = Visibility.Collapsed;
+            ChkOnlyErrors.Visibility = Visibility.Collapsed;
+            ConfigRawInfoBar.Visibility = Visibility.Collapsed;
+        }
+
+        private static bool NameEquals(string left, string right)
+        {
+            return string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private string ResolveDirectoryItemPurpose(ConfigFileEntry entry)
+        {
+            if (entry == null) return Loc.Get("Dir_PurposeGenericFile");
+            var name = entry.Name ?? "";
+            var parentName = "";
+            try
+            {
+                var dir = Path.GetDirectoryName(entry.Path);
+                if (!string.IsNullOrEmpty(dir))
+                    parentName = Path.GetFileName(dir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            }
+            catch
+            {
+            }
+
+            if (entry.IsDirectory)
+            {
+                if (NameEquals(name, "QuickLook.Plugin")) return Loc.Get("Dir_PurposePlugins");
+                if (NameEquals(name, "PluginManager")) return Loc.Get("Dir_PurposeManager");
+                if (NameEquals(name, "WebView2_Data")) return Loc.Get("Dir_PurposeWebView2Data");
+                if (NameEquals(name, "WebViewPlus_Data")) return Loc.Get("Dir_PurposeWebViewPlusData");
+                if (NameEquals(parentName, "QuickLook.Plugin")) return Loc.Get("Dir_PurposePluginFolder");
+                return Loc.Get("Dir_PurposeGenericFolder");
+            }
+
+            if (NameEquals(name, "QuickLook.config")) return Loc.Get("Dir_PurposeMainConfig");
+            if (NameEquals(name, "QuickLook.Exception.log")) return Loc.Get("Dir_PurposeExceptionLog");
+            if (NameEquals(name, "manager.log")) return Loc.Get("Dir_PurposeManagerLog");
+            if (NameEquals(name, "Translations.config")) return Loc.Get("Dir_PurposeTranslations");
+            if (name.StartsWith("QuickLook.Plugin.Metadata", StringComparison.OrdinalIgnoreCase)
+                && name.EndsWith(".config", StringComparison.OrdinalIgnoreCase))
+                return Loc.Get("Dir_PurposePluginMetadata");
+            if (name.StartsWith("QuickLook.Plugin.", StringComparison.OrdinalIgnoreCase)
+                && name.EndsWith(".config", StringComparison.OrdinalIgnoreCase))
+                return Loc.Format("Dir_PurposePluginConfig",
+                    name.Substring("QuickLook.Plugin.".Length, name.Length - "QuickLook.Plugin.".Length - ".config".Length));
+            if (NameEquals(name, "catalog.json")) return Loc.Get("Dir_PurposeCatalogJson");
+            if (NameEquals(name, "custom-sources.json")) return Loc.Get("Dir_PurposeCustomSourcesJson");
+            if (NameEquals(name, "release-cache.json")) return Loc.Get("Dir_PurposeReleaseCacheJson");
+
+            var ext = Path.GetExtension(name) ?? "";
+            if (string.Equals(ext, ".log", StringComparison.OrdinalIgnoreCase)) return Loc.Get("Dir_PurposeLogGeneric");
+            if (string.Equals(ext, ".json", StringComparison.OrdinalIgnoreCase)) return Loc.Get("Dir_PurposeJsonGeneric");
+            if (string.Equals(ext, ".config", StringComparison.OrdinalIgnoreCase)) return Loc.Get("Dir_PurposeConfigGeneric");
+            if (string.Equals(ext, ".dll", StringComparison.OrdinalIgnoreCase)) return Loc.Get("Dir_PurposeDll");
+            if (string.Equals(ext, ".qlplugin", StringComparison.OrdinalIgnoreCase)) return Loc.Get("Dir_PurposeQlplugin");
+            if (string.Equals(ext, ".exe", StringComparison.OrdinalIgnoreCase)) return Loc.Get("Dir_PurposeExe");
+            if (string.Equals(ext, ".png", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(ext, ".jpg", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(ext, ".jpeg", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(ext, ".gif", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(ext, ".svg", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(ext, ".ico", StringComparison.OrdinalIgnoreCase))
+                return Loc.Get("Dir_PurposeImage");
+            if (string.Equals(ext, ".txt", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(ext, ".md", StringComparison.OrdinalIgnoreCase))
+                return Loc.Get("Dir_PurposeTextDoc");
+            return Loc.Get("Dir_PurposeGenericFile");
+        }
+
+        private void RenderTextOrConfig(string path)
+        {
+            _viewerMode = ViewerMode.XmlConfig;
+            _rawFileText = _configService.ReadText(path);
+            _prettyFileText = "";
+            _structuredJsonText = "";
+            _xmlStructuredAvailable = false;
+            _jsonPrettyAvailable = false;
+            _showRawSource = false;
+            _allConfigRows.Clear();
+            _currentCopyText = _rawFileText;
+
+            var info = new FileInfo(path);
+            SetViewerHeader(info.Name,
+                path + " · " + FormatBytes(info.Length) + " · " + info.LastWriteTime.ToString("yyyy-MM-dd HH:mm:ss"),
+                path);
+
+            var parse = ConfigLogService.ParseConfigXml(_rawFileText);
+            var canUseStructured = parse.Success;
+            if (canUseStructured)
+            {
+                _xmlStructuredAvailable = true;
+                BuildConfigRows(parse.Entries);
+                UpdateConfigOverview(info, path, parse.Entries);
+                _structuredJsonText = BuildStructuredJson(parse.Entries);
+                SetNotice(parse.Entries.Count == 0 ? Loc.Get("Config_EmptySettingsStructured") : null);
             }
             else
             {
-                ConfigText.Text = raw;
+                _allConfigRows.Clear();
+                SetNotice(Loc.Format("Config_ParseFallback", parse.Error ?? ""));
             }
+
+            UpdateXmlConfigView();
+        }
+
+        private void RenderJson(string path)
+        {
+            _viewerMode = ViewerMode.JsonFile;
+            _rawFileText = _configService.ReadText(path);
+            _prettyFileText = "";
+            _structuredJsonText = "";
+            _xmlStructuredAvailable = false;
+            _jsonPrettyAvailable = ConfigLogService.TryFormatJson(_rawFileText, out _prettyFileText);
+            _showRawSource = false;
+            _allConfigRows.Clear();
+            _currentCopyText = _rawFileText;
+
+            var info = new FileInfo(path);
+            SetViewerHeader(info.Name,
+                path + " · " + FormatBytes(info.Length) + " · " + info.LastWriteTime.ToString("yyyy-MM-dd HH:mm:ss"),
+                path);
+            SetNotice(_jsonPrettyAvailable
+                ? null
+                : Loc.Format("Config_InvalidJson", "JSON parse error"));
+            UpdateJsonView();
+        }
+
+        private void RenderLog(string path)
+        {
+            _viewerMode = ViewerMode.Log;
+            _xmlStructuredAvailable = false;
+            _jsonPrettyAvailable = false;
+            _showRawSource = false;
+            _allConfigRows.Clear();
+            _rawFileText = _configService.ReadText(path);
+            _currentCopyText = _rawFileText;
+
+            var info = new FileInfo(path);
+            SetViewerHeader(info.Name,
+                path + " · " + FormatBytes(info.Length) + " · " + info.LastWriteTime.ToString("yyyy-MM-dd HH:mm:ss"),
+                path);
+            SetNotice(null);
+            RenderLogContent();
+            UpdateLogView();
+        }
+
+        private void RenderLogContent()
+        {
+            var lines = ConfigLogService.ParseLogLines(_rawFileText ?? "", _onlyErrors);
+            LogRichText.Document.Blocks.Clear();
+            if (lines.Count == 0)
+            {
+                LogRichText.Document.Blocks.Add(new Paragraph(new Run(Loc.Get("Config_LogNoMatch")))
+                {
+                    Margin = new Thickness(0),
+                    Foreground = GetResourceBrush("PanelSecondary", Brushes.Gray)
+                });
+                return;
+            }
+
+            var displayed = lines;
+            const int maxLines = 3000;
+            if (lines.Count > maxLines)
+            {
+                displayed = lines.Skip(lines.Count - maxLines).ToList();
+                SetNotice(Loc.Format("Config_LogTruncated", maxLines, lines.Count));
+            }
+            else
+            {
+                SetNotice(null);
+            }
+
+            var secondary = GetResourceBrush("PanelSecondary", Brushes.Gray);
+            var danger = GetResourceBrush("PanelDanger", Brushes.IndianRed);
+            var warn = GetResourceBrush("PanelWarn", Brushes.Goldenrod);
+            var normal = GetResourceBrush("PanelForeground", Brushes.White);
+
+            foreach (var line in displayed)
+            {
+                var p = new Paragraph { Margin = new Thickness(0, 0, 0, 1), LineHeight = 16 };
+                p.Inlines.Add(new Run(line.LineNumber.ToString().PadLeft(5) + "  ")
+                {
+                    Foreground = secondary
+                });
+                Brush foreground;
+                if (string.Equals(line.Level, "Error", StringComparison.Ordinal)) foreground = danger;
+                else if (string.Equals(line.Level, "Warn", StringComparison.Ordinal)) foreground = warn;
+                else foreground = normal;
+                p.Inlines.Add(new Run(line.Text) { Foreground = foreground });
+                LogRichText.Document.Blocks.Add(p);
+            }
+        }
+
+        private Brush GetResourceBrush(string key, Brush fallback)
+        {
+            return TryFindResource(key) as Brush ?? fallback;
+        }
+
+        private static readonly HashSet<string> KnownConfigKeys = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "ShowTrayIcon", "UseTransparency", "WindowBackdrop", "WindowBackgroundColor", "Topmost",
+            "ShowInTaskbar", "AutoCloseHolding", "CloseOnLostFocus", "ShowReload", "AutoReload",
+            "FocusWindowOnOpen", "ShowWindowTransition", "DisableAutoUpdateCheck", "LastUpdateTicks",
+            "ProcessRenderMode", "TriedUnblock", "UseExtensionAllowlist", "ExtensionAllowlist",
+            "ExtensionBlocklist", "LastTheme", "UseColorProfile", "UseNativeProvider", "RenderSvgWeb",
+            "ShouldLoop", "VolumeDouble", "UseHardwareAcceleration", "CheckPreviewHandler",
+            "AlwaysUnblockProtectedView", "ToggleTocKey", "LastPreviewMode", "ShowLineNumbers", "WordWrap",
+            "UseFormatDetector", "AllowDarkTheme", "FontFamily", "FontSize", "ExtensionList",
+            "WindowWidth", "WindowHeight", "DetectEncoding"
+        };
+
+        private void ResolveConfigKeyDescription(string key, out string friendlyName, out string description)
+        {
+            if (!string.IsNullOrEmpty(key) && KnownConfigKeys.Contains(key))
+            {
+                var titleKey = "CfgTip_" + key + "_Title";
+                var title = Loc.Get(titleKey);
+                friendlyName = string.Equals(title, titleKey, StringComparison.Ordinal) ? SplitKeyWords(key) : title;
+                var descKey = "CfgTip_" + key + "_Desc";
+                var desc = Loc.Get(descKey);
+                description = string.Equals(desc, descKey, StringComparison.Ordinal) ? "" : desc;
+                return;
+            }
+            friendlyName = SplitKeyWords(key);
+            description = "";
+        }
+
+        private static string SplitKeyWords(string key)
+        {
+            if (string.IsNullOrWhiteSpace(key)) return "";
+            var builder = new System.Text.StringBuilder(key.Length + 6);
+            for (var i = 0; i < key.Length; i++)
+            {
+                var c = key[i];
+                if (i > 0 && char.IsUpper(c) && (char.IsLower(key[i - 1]) || (i + 1 < key.Length && char.IsLower(key[i + 1]))))
+                    builder.Append(' ');
+                builder.Append(c);
+            }
+            return builder.ToString();
+        }
+
+        private void UpdateConfigOverview(FileInfo info, string path, IReadOnlyList<ConfigSettingEntry> entries)
+        {
+            var fileName = Path.GetFileNameWithoutExtension(path);
+            string owner;
+            if (string.Equals(fileName, "QuickLook", StringComparison.OrdinalIgnoreCase))
+            {
+                owner = Loc.Get("Config_FileMain");
+            }
+            else if (fileName.StartsWith("QuickLook.Plugin.", StringComparison.OrdinalIgnoreCase))
+            {
+                owner = Loc.Format("Config_FilePlugin", fileName.Substring("QuickLook.Plugin.".Length));
+            }
+            else
+            {
+                owner = fileName;
+            }
+
+            var hasClickable = entries.Any(e => string.Equals(e.Kind, "bool", StringComparison.Ordinal))
+                              || entries.Any(e => ConfigLogService.GetEnumOptions(e.Key) != null);
+            ConfigOverviewSummary.Text = Loc.Format(hasClickable ? "Config_FileSummaryToggle" : "Config_FileSummary",
+                owner, entries.Count);
+            var xmlVersion = "";
+            var xmlEncoding = "";
+            string xmlStandalone;
+            string xmlRoot;
+            ParseXmlHeader(_rawFileText, out xmlVersion, out xmlEncoding, out xmlStandalone, out xmlRoot);
+            ConfigOverviewEncodingChip.Text = Loc.Format("Config_EncodingChip",
+                string.IsNullOrWhiteSpace(xmlVersion) ? "1.0" : xmlVersion,
+                string.IsNullOrWhiteSpace(xmlEncoding) ? Loc.Get("Config_EncodingUnknown") : xmlEncoding);
+            ConfigOverviewFieldsChip.Text = Loc.Format("Config_FieldsCountChip", entries.Count);
+            ConfigOverviewReadOnlyChip.Text = Loc.Get(hasClickable ? "Config_ToggleableChip" : "Config_ReadOnlyChip");
+            ConfigOverviewSizeChip.Text = Loc.Format("Config_SizeChip", FormatBytes(info.Length));
+            ConfigOverviewModifiedChip.Text = Loc.Format("Config_ModifiedChip", info.LastWriteTime.ToString("yyyy-MM-dd HH:mm:ss"));
+            ConfigRowsCard.Visibility = entries.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private static string ExtractXmlAttribute(string attributes, string name)
+        {
+            if (string.IsNullOrEmpty(attributes)) return "";
+            var match = Regex.Match(attributes, name + @"\s*=\s*[""']([^""']*)[""']",
+                RegexOptions.IgnoreCase | RegexOptions.Singleline);
+            return match.Success ? match.Groups[1].Value : "";
+        }
+
+        private static void ParseXmlHeader(string text, out string version, out string encoding,
+            out string standalone, out string root)
+        {
+            version = "";
+            encoding = "";
+            standalone = "";
+            root = "";
+            var xml = text ?? "";
+            var declaration = Regex.Match(xml, @"<\?xml\s+(?<attrs>.*?)\?>",
+                RegexOptions.IgnoreCase | RegexOptions.Singleline);
+            if (declaration.Success)
+            {
+                var attrs = declaration.Groups["attrs"].Value;
+                version = ExtractXmlAttribute(attrs, "version");
+                encoding = ExtractXmlAttribute(attrs, "encoding");
+                standalone = ExtractXmlAttribute(attrs, "standalone");
+            }
+            var body = Regex.Replace(xml, @"<\?xml\s+.*?\?>", "",
+                RegexOptions.IgnoreCase | RegexOptions.Singleline);
+            var rootMatch = Regex.Match(body, @"<\s*(?<name>[A-Za-z_][A-Za-z0-9_.\-:]*)");
+            if (rootMatch.Success) root = rootMatch.Groups["name"].Value;
+        }
+
+        private void UpdateRawXmlInfo()
+        {
+            var show = _viewerMode == ViewerMode.XmlConfig && !string.IsNullOrWhiteSpace(_rawFileText)
+                       && (!_xmlStructuredAvailable || _showRawSource);
+            if (!show)
+            {
+                ConfigRawInfoBar.Visibility = Visibility.Collapsed;
+                ConfigRawInfoText.Text = "";
+                return;
+            }
+
+            string version;
+            string encoding;
+            string standalone;
+            string root;
+            ParseXmlHeader(_rawFileText, out version, out encoding, out standalone, out root);
+
+            string declarationText;
+            if (!string.IsNullOrWhiteSpace(version) || !string.IsNullOrWhiteSpace(encoding)
+                || !string.IsNullOrWhiteSpace(standalone))
+            {
+                var standalonePart = string.IsNullOrWhiteSpace(standalone)
+                    ? ""
+                    : Loc.Format("Config_RawXmlStandalone", standalone);
+                declarationText = Loc.Format("Config_RawXmlDecl",
+                    string.IsNullOrWhiteSpace(version) ? "?" : version,
+                    string.IsNullOrWhiteSpace(encoding) ? "?" : encoding,
+                    standalonePart);
+            }
+            else
+            {
+                declarationText = Loc.Get("Config_RawXmlDeclMissing");
+            }
+
+            var parse = ConfigLogService.ParseConfigXml(_rawFileText);
+            string rootText;
+            if (string.IsNullOrWhiteSpace(root) || !parse.Success)
+                rootText = Loc.Get("Config_RawXmlRootInvalid");
+            else if (parse.Entries.Count == 0)
+                rootText = Loc.Format("Config_RawXmlRootEmpty", root);
+            else
+                rootText = Loc.Format("Config_RawXmlRoot", root, parse.Entries.Count);
+
+            ConfigRawInfoText.Text = declarationText + "\n" + rootText;
+            ConfigRawInfoBar.Visibility = Visibility.Visible;
+        }
+
+        private void BuildConfigRows(IReadOnlyList<ConfigSettingEntry> entries)
+        {
+            _allConfigRows.Clear();
+            foreach (var entry in entries)
+            {
+                var badge = Loc.Get("Config_Type" + Capitalize(entry.Kind));
+                string friendlyName;
+                string description;
+                ResolveConfigKeyDescription(entry.Key, out friendlyName, out description);
+                string hint = "";
+                string valueText = entry.Value ?? "";
+                string valueDetail = "";
+                List<string> items = null;
+                var isEnum = false;
+
+                if (string.Equals(entry.Kind, "bool", StringComparison.Ordinal))
+                {
+                    bool parsedBool;
+                    var isOn = bool.TryParse(entry.Value, out parsedBool) && parsedBool;
+                    valueText = Loc.Get(isOn ? "Config_ValueOn" : "Config_ValueOff");
+                    valueDetail = Loc.Format("Config_RawValue", entry.Value ?? "");
+                    hint = Loc.Get("Config_BoolHint");
+                }
+                else if (string.Equals(entry.Kind, "number", StringComparison.Ordinal))
+                {
+                    hint = Loc.Get("Config_TypeNumberHint");
+                    if (string.Equals(entry.Key, "LastTheme", StringComparison.Ordinal))
+                    {
+                        isEnum = true;
+                        valueText = FormatEnumValueText(entry.Key, entry.Value);
+                        valueDetail = Loc.Format("Config_RawValue", entry.Value ?? "");
+                        hint = Loc.Get("Config_EnumHint");
+                    }
+                    else if (string.Equals(entry.Key, "LastPreviewMode", StringComparison.Ordinal))
+                    {
+                        isEnum = true;
+                        valueText = FormatEnumValueText(entry.Key, entry.Value);
+                        valueDetail = Loc.Format("Config_RawValue", entry.Value ?? "");
+                        hint = Loc.Get("Config_EnumHint");
+                    }
+                    else if (string.Equals(entry.Key, "ProcessRenderMode", StringComparison.Ordinal))
+                    {
+                        isEnum = true;
+                        valueText = FormatEnumValueText(entry.Key, entry.Value);
+                        valueDetail = Loc.Format("Config_RawValue", entry.Value ?? "");
+                        hint = Loc.Get("Config_EnumHint");
+                    }
+                    else if (string.Equals(entry.Key, "WindowWidth", StringComparison.Ordinal)
+                             || string.Equals(entry.Key, "WindowHeight", StringComparison.Ordinal))
+                    {
+                        valueText = (entry.Value ?? "") + " px";
+                        hint = "";
+                    }
+                }
+                else if (string.Equals(entry.Kind, "ticks", StringComparison.Ordinal))
+                {
+                    if (entry.TicksTime.HasValue)
+                    {
+                        valueText = entry.TicksTime.Value.ToString("yyyy-MM-dd HH:mm:ss");
+                        valueDetail = Loc.Format("Config_RawValue", entry.Value ?? "");
+                        hint = "";
+                    }
+                    else
+                    {
+                        hint = Loc.Format("Config_TypeTicksHint", entry.Value ?? "");
+                    }
+                }
+                else if (string.Equals(entry.Kind, "list", StringComparison.Ordinal))
+                {
+                    items = entry.ListItems ?? new List<string>();
+                    valueText = "";
+                    hint = Loc.Format("Config_ListCount", items.Count);
+                }
+                else if (string.Equals(entry.Kind, "empty", StringComparison.Ordinal))
+                {
+                    valueText = Loc.Get("Config_EmptyValue");
+                }
+                else if (string.Equals(entry.Key, "WindowBackdrop", StringComparison.Ordinal))
+                {
+                    isEnum = true;
+                    valueText = FormatEnumValueText(entry.Key, entry.Value);
+                    hint = Loc.Get("Config_EnumHint");
+                }
+                else
+                {
+                    hint = Loc.Get("Config_TypeTextHint");
+                }
+
+                _allConfigRows.Add(new ConfigRowItem(entry.Key, friendlyName, description, entry.Value, badge,
+                    valueText, valueDetail, hint, items, Loc.Get("Config_ExpandAll"), Loc.Get("Config_Collapse"),
+                    string.Equals(entry.Kind, "bool", StringComparison.Ordinal), isEnum));
+            }
+        }
+
+        private static string Capitalize(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return "Text";
+            return char.ToUpperInvariant(value[0]) + value.Substring(1);
+        }
+
+        private static string FormatEnumValueText(string key, string raw)
+        {
+            var value = (raw ?? "").Trim();
+            if (string.Equals(key, "LastTheme", StringComparison.Ordinal))
+            {
+                if (value == "0") return Loc.Get("Config_ThemeNone");
+                if (value == "1") return Loc.Get("Config_ThemeDark");
+                if (value == "2") return Loc.Get("Config_ThemeLight");
+                return value;
+            }
+            if (string.Equals(key, "LastPreviewMode", StringComparison.Ordinal))
+            {
+                if (value == "0") return Loc.Get("Config_PreviewPangram");
+                if (value == "1") return Loc.Get("Config_PreviewIconFont");
+                return value;
+            }
+            if (string.Equals(key, "ProcessRenderMode", StringComparison.Ordinal))
+            {
+                if (value == "0") return Loc.Get("Config_RenderDefault");
+                if (value == "1") return Loc.Get("Config_RenderSoftware");
+                return value;
+            }
+            return value;
+        }
+
+        private static string BuildStructuredJson(IReadOnlyList<ConfigSettingEntry> entries)
+        {
+            var map = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var entry in entries)
+                map[entry.Key] = entry.Value ?? "";
+            return Newtonsoft.Json.JsonConvert.SerializeObject(map, Newtonsoft.Json.Formatting.Indented);
+        }
+
+        private void SetNotice(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                ConfigNoticeBar.Visibility = Visibility.Collapsed;
+                ConfigNoticeText.Text = "";
+            }
+            else
+            {
+                ConfigNoticeText.Text = text;
+                ConfigNoticeBar.Visibility = Visibility.Visible;
+            }
+        }
+
+        private void UpdateXmlConfigView()
+        {
+            var structured = _viewerMode == ViewerMode.XmlConfig && _xmlStructuredAvailable && !_showRawSource;
+            ConfigStructuredScroll.Visibility = structured ? Visibility.Visible : Visibility.Collapsed;
+            ConfigDirectoryScroll.Visibility = Visibility.Collapsed;
+            LogRichText.Visibility = Visibility.Collapsed;
+            ConfigText.Visibility = structured ? Visibility.Collapsed : Visibility.Visible;
+            ConfigText.Text = structured ? "" : _rawFileText;
+
+            ConfigSearchPanel.Visibility = structured && _allConfigRows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            BtnConfigMode.Visibility = _xmlStructuredAvailable ? Visibility.Visible : Visibility.Collapsed;
+            BtnConfigModeText.Text = structured ? Loc.Get("Config_ViewRaw") : Loc.Get("Config_ViewStructured");
+            BtnCopyStructured.Visibility = structured && _allConfigRows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            ChkOnlyErrors.Visibility = Visibility.Collapsed;
+            ConfigBackButton.Visibility = _configReturnStack.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            if (structured) ApplyConfigFilter();
+            else ConfigStructuredEmptyText.Visibility = Visibility.Collapsed;
+            UpdateRawXmlInfo();
+        }
+
+        private void UpdateJsonView()
+        {
+            var showPretty = _viewerMode == ViewerMode.JsonFile && _jsonPrettyAvailable && !_showRawSource;
+            ConfigStructuredScroll.Visibility = Visibility.Collapsed;
+            ConfigDirectoryScroll.Visibility = Visibility.Collapsed;
+            LogRichText.Visibility = Visibility.Collapsed;
+            ConfigText.Visibility = Visibility.Visible;
+            ConfigText.Text = showPretty ? _prettyFileText : _rawFileText;
+            ConfigSearchPanel.Visibility = Visibility.Collapsed;
+            BtnConfigMode.Visibility = _jsonPrettyAvailable ? Visibility.Visible : Visibility.Collapsed;
+            BtnConfigModeText.Text = showPretty ? Loc.Get("Config_ViewRaw") : Loc.Get("Config_ViewFormatted");
+            BtnCopyStructured.Visibility = Visibility.Collapsed;
+            ChkOnlyErrors.Visibility = Visibility.Collapsed;
+            ConfigStructuredEmptyText.Visibility = Visibility.Collapsed;
+            ConfigBackButton.Visibility = _configReturnStack.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            ConfigRawInfoBar.Visibility = Visibility.Collapsed;
+        }
+
+        private void UpdateLogView()
+        {
+            ConfigStructuredScroll.Visibility = Visibility.Collapsed;
+            ConfigDirectoryScroll.Visibility = Visibility.Collapsed;
+            ConfigText.Visibility = Visibility.Collapsed;
+            LogRichText.Visibility = Visibility.Visible;
+            ConfigSearchPanel.Visibility = Visibility.Collapsed;
+            BtnConfigMode.Visibility = Visibility.Collapsed;
+            BtnCopyStructured.Visibility = Visibility.Collapsed;
+            ChkOnlyErrors.Visibility = Visibility.Visible;
+            ConfigStructuredEmptyText.Visibility = Visibility.Collapsed;
+            ConfigBackButton.Visibility = _configReturnStack.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            ConfigRawInfoBar.Visibility = Visibility.Collapsed;
+        }
+
+        private void ApplyConfigFilter()
+        {
+            IEnumerable<ConfigRowItem> rows = _allConfigRows;
+            var query = ConfigSearchBox.Text == null ? "" : ConfigSearchBox.Text.Trim();
+            if (query.Length > 0) rows = rows.Where(r => r.Matches(query));
+            var list = rows.ToList();
+            ConfigRows.ItemsSource = list;
+            ConfigStructuredEmptyText.Visibility =
+                list.Count == 0 && _allConfigRows.Count > 0 && _viewerMode == ViewerMode.XmlConfig
+                && _xmlStructuredAvailable && !_showRawSource
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+        }
+
+        private void ResetConfigSearch()
+        {
+            _suppressConfigSearch = true;
+            try
+            {
+                ConfigSearchBox.Text = "";
+                if (ConfigSearchPlaceholder != null)
+                    ConfigSearchPlaceholder.Visibility = Visibility.Visible;
+            }
+            finally
+            {
+                _suppressConfigSearch = false;
+            }
+        }
+
+        private void ConfigSearchBox_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (ConfigSearchPlaceholder != null)
+                ConfigSearchPlaceholder.Visibility = string.IsNullOrEmpty(ConfigSearchBox.Text)
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+            if (_suppressConfigSearch) return;
+            if (_viewerMode == ViewerMode.XmlConfig && _xmlStructuredAvailable && !_showRawSource)
+                ApplyConfigFilter();
+        }
+
+        private void BtnConfigMode_Click(object sender, RoutedEventArgs e)
+        {
+            if (_viewerMode == ViewerMode.XmlConfig && _xmlStructuredAvailable)
+            {
+                _showRawSource = !_showRawSource;
+                UpdateXmlConfigView();
+            }
+            else if (_viewerMode == ViewerMode.JsonFile && _jsonPrettyAvailable)
+            {
+                _showRawSource = !_showRawSource;
+                UpdateJsonView();
+            }
+        }
+
+        private void BtnCopyStructured_Click(object sender, RoutedEventArgs e)
+        {
+            if (string.IsNullOrEmpty(_structuredJsonText)) return;
+            try
+            {
+                Clipboard.SetText(_structuredJsonText);
+                SetStatus(Loc.Get("Config_Copied"));
+            }
+            catch (Exception ex)
+            {
+                SetStatus(Loc.Format("StatusBar_Error", HttpHelper.Describe(ex)));
+            }
+        }
+
+        private void ConfigRowToggle_Click(object sender, RoutedEventArgs e)
+        {
+            var element = sender as FrameworkElement;
+            var row = element == null ? null : element.Tag as ConfigRowItem;
+            if (row != null) row.Toggle();
+        }
+
+        private void ConfigBoolToggle_Click(object sender, RoutedEventArgs e)
+        {
+            var element = sender as FrameworkElement;
+            var row = element == null ? null : element.Tag as ConfigRowItem;
+            if (row == null || !row.IsBoolean || string.IsNullOrWhiteSpace(_selectedConfigPath)) return;
+
+            var next = !row.IsOn;
+            string error;
+            if (!_configService.TrySetBooleanSetting(_selectedConfigPath, row.Key, next, out error))
+            {
+                SetStatus(Loc.Format("Config_BoolSaveFailed", error ?? ""));
+                return;
+            }
+
+            row.SetBooleanState(next, next ? "True" : "False");
+            RefreshConfigAfterWrite(Loc.Format("Config_BoolSaved", row.FriendlyName,
+                Loc.Get(next ? "Config_ValueOn" : "Config_ValueOff")));
+        }
+
+        private void ConfigEnumCycle_Click(object sender, RoutedEventArgs e)
+        {
+            var element = sender as FrameworkElement;
+            var row = element == null ? null : element.Tag as ConfigRowItem;
+            if (row == null || !row.IsEnum || string.IsNullOrWhiteSpace(_selectedConfigPath)) return;
+
+            var options = ConfigLogService.GetEnumOptions(row.Key);
+            if (options == null || options.Count == 0) return;
+            var index = -1;
+            for (var i = 0; i < options.Count; i++)
+            {
+                if (string.Equals(options[i], row.RawValue ?? "", StringComparison.OrdinalIgnoreCase))
+                {
+                    index = i;
+                    break;
+                }
+            }
+            var next = options[(index + 1) % options.Count];
+            string error;
+            if (!_configService.TrySetEnumSetting(_selectedConfigPath, row.Key, next, out error))
+            {
+                SetStatus(Loc.Format("Config_BoolSaveFailed", error ?? ""));
+                return;
+            }
+
+            var nextText = FormatEnumValueText(row.Key, next);
+            row.SetEnumState(next, nextText);
+            RefreshConfigAfterWrite(Loc.Format("Config_EnumSaved", row.FriendlyName, nextText));
+        }
+
+        private void RefreshConfigAfterWrite(string statusMessage)
+        {
+            var path = _selectedConfigPath;
+            if (string.IsNullOrWhiteSpace(path)) return;
+            var info = new FileInfo(path);
+            _rawFileText = _configService.ReadText(path);
+            _currentCopyText = _rawFileText;
+            var parse = ConfigLogService.ParseConfigXml(_rawFileText);
+            if (parse.Success)
+            {
+                _structuredJsonText = BuildStructuredJson(parse.Entries);
+                UpdateConfigOverview(info, path, parse.Entries);
+            }
+            SetViewerHeader(info.Name,
+                path + " · " + FormatBytes(info.Length) + " · " + info.LastWriteTime.ToString("yyyy-MM-dd HH:mm:ss"),
+                path);
+            SetStatus(statusMessage);
+        }
+
+        private void ConfigDirectoryItem_Click(object sender, MouseButtonEventArgs e)
+        {
+            var element = sender as FrameworkElement;
+            var item = element == null ? null : element.Tag as DirectoryItemView;
+            if (item == null) return;
+            if (!string.IsNullOrWhiteSpace(_selectedConfigPath))
+                _configReturnStack.Add(_selectedConfigPath);
+            ShowConfigPath(item.Path);
+        }
+
+        private void ConfigDirectoryReveal_Click(object sender, RoutedEventArgs e)
+        {
+            var element = sender as FrameworkElement;
+            var item = element == null ? null : element.Tag as DirectoryItemView;
+            if (item == null || string.IsNullOrWhiteSpace(item.Path)) return;
+            if (Directory.Exists(item.Path)) RepairService.OpenFolder(item.Path);
+            else RepairService.RevealFile(item.Path);
         }
 
         private void ChkOnlyErrors_Changed(object sender, RoutedEventArgs e)
         {
             var box = sender as CheckBox;
             _onlyErrors = box != null && box.IsChecked == true;
-            RenderSelectedConfigText();
+            if (_viewerMode == ViewerMode.Log && !string.IsNullOrWhiteSpace(_selectedConfigPath))
+                RenderLogContent();
         }
 
         private void CopyDiagnostics_Click(object sender, RoutedEventArgs e)
@@ -1160,7 +2154,7 @@ namespace QuickLook.Plugin.PluginManager
             }
             catch (Exception ex)
             {
-                SetStatus(Loc.Format("Status_Error", ex.Message));
+                SetStatus(Loc.Format("StatusBar_Error", ex.Message));
             }
         }
 
@@ -1175,15 +2169,16 @@ namespace QuickLook.Plugin.PluginManager
         {
             var item = GetConfigItem(sender);
             if (item != null) SelectConfigCard(item);
-            if (string.IsNullOrEmpty(ConfigText.Text)) return;
+            var text = !string.IsNullOrEmpty(_currentCopyText) ? _currentCopyText : ConfigText.Text;
+            if (string.IsNullOrEmpty(text)) return;
             try
             {
-                Clipboard.SetText(ConfigText.Text);
+                Clipboard.SetText(text);
                 SetStatus(Loc.Get("Config_Copied"));
             }
             catch (Exception ex)
             {
-                SetStatus(Loc.Format("Status_Error", HttpHelper.Describe(ex)));
+                SetStatus(Loc.Format("StatusBar_Error", HttpHelper.Describe(ex)));
             }
         }
 
@@ -1262,7 +2257,7 @@ namespace QuickLook.Plugin.PluginManager
 
             string error;
             if (!RepairService.RestartQuickLook(out error))
-                SetStatus(Loc.Format("Status_Error", error ?? ""));
+                SetStatus(Loc.Format("StatusBar_Error", error ?? ""));
         }
 
         private async void RepairCleanup_Click(object sender, RoutedEventArgs e)

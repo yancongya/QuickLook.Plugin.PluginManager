@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text;
 using QuickLook.Plugin.PluginManager.Services;
 
@@ -37,6 +38,13 @@ namespace QuickLook.Plugin.PluginManager.Tests
             Test("链接: subst 虚拟盘可命中", SubstResolves);
             Test("链接: 8.3 短名可命中", ShortNameResolves);
             Test("缓存: SetForTests / ResetForTests", CacheLifecycle);
+            Test("配置: XML Settings 解析为键值与类型", ConfigXmlParsing);
+            Test("配置: 非 Settings / 非法 XML 回退", ConfigXmlFallback);
+            Test("配置: 布尔项切换并保留其它字段", ConfigXmlBooleanToggle);
+            Test("配置: 枚举项循环切换并校验取值", ConfigXmlEnumCycle);
+            Test("配置: JSON 格式化", JsonFormatting);
+            Test("日志: 行号与级别筛选", LogLineFiltering);
+            Test("目录: 列出子项并分类排序", DirectoryListing);
 
             Console.WriteLine();
             Console.WriteLine("TOTAL pass=" + _pass + " fail=" + _fail + " skip=" + _skip);
@@ -274,6 +282,179 @@ namespace QuickLook.Plugin.PluginManager.Tests
             Assert(real != null, "Resolve 返回非 null");
             Assert(!string.IsNullOrEmpty(real.Source), "Source 非空");
             DataRootResolver.ResetForTests();
+        }
+
+        private static void ConfigXmlParsing(TestEnv env)
+        {
+            const string xml = "<?xml version=\"1.0\" encoding=\"utf-8\"?>" +
+                "<Settings><Topmost>True</Topmost><VolumeDouble>1</VolumeDouble>" +
+                "<LastUpdateTicks>639311947594168858</LastUpdateTicks>" +
+                "<ExtensionList>htm, html, pdf</ExtensionList>" +
+                "<Nested><A>1</A></Nested><Empty></Empty></Settings>";
+            var parsed = ConfigLogService.ParseConfigXml(xml);
+            Assert(parsed.Success, "应解析成功: " + parsed.Error);
+            AssertEqual("6", parsed.Entries.Count.ToString(), "Entries 数量");
+
+            var topmost = parsed.Entries.First(e => e.Key == "Topmost");
+            AssertEqual("bool", topmost.Kind, "Topmost 类型");
+            var volume = parsed.Entries.First(e => e.Key == "VolumeDouble");
+            AssertEqual("number", volume.Kind, "VolumeDouble 类型");
+            var ticks = parsed.Entries.First(e => e.Key == "LastUpdateTicks");
+            AssertEqual("ticks", ticks.Kind, "LastUpdateTicks 类型");
+            Assert(ticks.TicksTime.HasValue && ticks.TicksTime.Value.Year >= 2026, "LastUpdateTicks 应转成时间");
+            var list = parsed.Entries.First(e => e.Key == "ExtensionList");
+            AssertEqual("list", list.Kind, "ExtensionList 类型");
+            AssertEqual("3", list.ListItems.Count.ToString(), "ExtensionList 项数");
+            var nested = parsed.Entries.First(e => e.Key == "Nested");
+            AssertEqual("xml", nested.Kind, "Nested 类型");
+            var empty = parsed.Entries.First(e => e.Key == "Empty");
+            AssertEqual("empty", empty.Kind, "Empty 类型");
+        }
+
+        private static void ConfigXmlFallback(TestEnv env)
+        {
+            var wrongRoot = ConfigLogService.ParseConfigXml("<Other><A>1</A></Other>");
+            Assert(!wrongRoot.Success, "非 Settings 根应失败");
+            Assert(wrongRoot.Error != null && wrongRoot.Error.IndexOf("Settings", StringComparison.OrdinalIgnoreCase) >= 0,
+                "错误应说明期望 Settings: " + wrongRoot.Error);
+
+            var malformed = ConfigLogService.ParseConfigXml("<Settings><Bad></Settings>");
+            Assert(!malformed.Success, "损坏 XML 应失败");
+            Assert(!string.IsNullOrEmpty(malformed.Error), "损坏 XML 应有错误信息");
+
+            var empty = ConfigLogService.ParseConfigXml("");
+            Assert(!empty.Success, "空文件应失败");
+        }
+
+        private static void ConfigXmlBooleanToggle(TestEnv env)
+        {
+            var path = Path.Combine(env.TempRoot, "QuickLook.BoolToggleTest.config");
+            File.WriteAllText(path,
+                "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
+                "<Settings>\n  <Topmost>True</Topmost>\n  <VolumeDouble>1</VolumeDouble>\n" +
+                "  <TriedUnblock>False</TriedUnblock>\n" +
+                "  <PlantUMLOnlineConsented>False</PlantUMLOnlineConsented>\n" +
+                "  <SomeFutureFlag>False</SomeFutureFlag>\n</Settings>",
+                new UTF8Encoding(false));
+            var service = new ConfigLogService();
+            string error;
+
+            Assert(service.TrySetBooleanSetting(path, "Topmost", false, out error),
+                "True → False 应成功: " + error);
+            var parsed = service.ReadConfigFile(path);
+            Assert(parsed.Success, "切换后 XML 应仍可解析");
+            AssertEqual("False", parsed.Entries.First(e => e.Key == "Topmost").Value, "Topmost 应变为 False");
+            AssertEqual("1", parsed.Entries.First(e => e.Key == "VolumeDouble").Value, "其它字段应保持不变");
+            var raw = File.ReadAllText(path);
+            Assert(raw.IndexOf("<?xml", StringComparison.Ordinal) >= 0, "应保留 XML 声明");
+
+            Assert(service.TrySetBooleanSetting(path, "Topmost", true, out error),
+                "False → True 应成功: " + error);
+            parsed = service.ReadConfigFile(path);
+            AssertEqual("True", parsed.Entries.First(e => e.Key == "Topmost").Value, "Topmost 应切回 True");
+
+            Assert(!service.TrySetBooleanSetting(path, "VolumeDouble", true, out error), "数值字段不应被当布尔切换");
+            Assert(!service.TrySetBooleanSetting(path, "Missing", true, out error), "不存在的键应拒绝");
+
+            Assert(service.TrySetBooleanSetting(path, "TriedUnblock", true, out error),
+                "内部标记也应允许切换: " + error);
+            Assert(service.TrySetBooleanSetting(path, "PlantUMLOnlineConsented", true, out error),
+                "授权标记也应允许切换: " + error);
+            Assert(service.TrySetBooleanSetting(path, "SomeFutureFlag", true, out error),
+                "未知布尔项也应允许切换: " + error);
+            parsed = service.ReadConfigFile(path);
+            AssertEqual("True", parsed.Entries.First(e => e.Key == "TriedUnblock").Value, "TriedUnblock 应变为 True");
+            AssertEqual("True", parsed.Entries.First(e => e.Key == "PlantUMLOnlineConsented").Value,
+                "PlantUMLOnlineConsented 应变为 True");
+            AssertEqual("True", parsed.Entries.First(e => e.Key == "SomeFutureFlag").Value,
+                "SomeFutureFlag 应变为 True");
+        }
+
+        private static void ConfigXmlEnumCycle(TestEnv env)
+        {
+            var path = Path.Combine(env.TempRoot, "QuickLook.EnumCycleTest.config");
+            File.WriteAllText(path,
+                "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
+                "<Settings>\n  <LastTheme>1</LastTheme>\n  <WindowBackdrop>Auto</WindowBackdrop>\n" +
+                "  <LastPreviewMode>0</LastPreviewMode>\n  <ProcessRenderMode>0</ProcessRenderMode>\n</Settings>",
+                new UTF8Encoding(false));
+            var service = new ConfigLogService();
+            string error;
+
+            var themeOptions = ConfigLogService.GetEnumOptions("LastTheme");
+            Assert(themeOptions != null && themeOptions.Count == 3, "LastTheme 应有 3 个枚举值");
+            Assert(service.TrySetEnumSetting(path, "LastTheme", "2", out error),
+                "LastTheme 1 → 2 应成功: " + error);
+            var parsed = service.ReadConfigFile(path);
+            AssertEqual("2", parsed.Entries.First(e => e.Key == "LastTheme").Value, "LastTheme 应变为 2");
+            Assert(!service.TrySetEnumSetting(path, "LastTheme", "9", out error), "枚举范围外的值应拒绝");
+            AssertEqual("2", service.ReadConfigFile(path).Entries.First(e => e.Key == "LastTheme").Value,
+                "拒绝非法值后文件不应变化");
+
+            Assert(service.TrySetEnumSetting(path, "WindowBackdrop", "Acrylic10", out error),
+                "WindowBackdrop Auto → Acrylic10 应成功: " + error);
+            Assert(service.TrySetEnumSetting(path, "LastPreviewMode", "1", out error),
+                "LastPreviewMode 0 → 1 应成功: " + error);
+            Assert(service.TrySetEnumSetting(path, "ProcessRenderMode", "1", out error),
+                "ProcessRenderMode 0 → 1 应成功: " + error);
+            Assert(!service.TrySetEnumSetting(path, "Topmost", "True", out error), "非枚举键不应走枚举写入");
+
+            parsed = service.ReadConfigFile(path);
+            AssertEqual("Acrylic10", parsed.Entries.First(e => e.Key == "WindowBackdrop").Value, "WindowBackdrop 值");
+            AssertEqual("1", parsed.Entries.First(e => e.Key == "LastPreviewMode").Value, "LastPreviewMode 值");
+            AssertEqual("1", parsed.Entries.First(e => e.Key == "ProcessRenderMode").Value, "ProcessRenderMode 值");
+        }
+
+        private static void JsonFormatting(TestEnv env)
+        {
+            string pretty;
+            Assert(ConfigLogService.TryFormatJson("{\"a\":1,\"b\":[1,2]}", out pretty), "合法 JSON 应格式化成功");
+            Assert(pretty != null && pretty.IndexOf("\n", StringComparison.Ordinal) >= 0, "格式化结果应换行");
+            Assert(pretty.IndexOf("\"a\": 1", StringComparison.Ordinal) >= 0, "格式化结果应包含缩进键值: " + pretty);
+
+            string bad;
+            Assert(!ConfigLogService.TryFormatJson("{bad", out bad), "非法 JSON 应失败");
+        }
+
+        private static void LogLineFiltering(TestEnv env)
+        {
+            const string raw = "2026-12-24 10:00:00 Info started\r\n" +
+                               "2026-12-24 10:01:00 WARN slow\r\n" +
+                               "System.Exception: boom\r\n" +
+                               "下载失败";
+            var all = ConfigLogService.ParseLogLines(raw, false);
+            AssertEqual("4", all.Count.ToString(), "全部行数");
+            AssertEqual("1", all[0].LineNumber.ToString(), "第 1 行行号");
+            AssertEqual("Info", all[0].Level, "第 1 行级别");
+            AssertEqual("Warn", all[1].Level, "第 2 行级别");
+            AssertEqual("Error", all[2].Level, "第 3 行级别");
+            AssertEqual("Error", all[3].Level, "第 4 行中文失败级别");
+
+            var errors = ConfigLogService.ParseLogLines(raw, true);
+            AssertEqual("2", errors.Count.ToString(), "异常行数");
+            AssertEqual("3", errors[0].LineNumber.ToString(), "首条异常保留原始行号");
+            AssertEqual("4", errors[1].LineNumber.ToString(), "次条异常保留原始行号");
+        }
+
+        private static void DirectoryListing(TestEnv env)
+        {
+            var dir = Path.Combine(env.TempRoot, "dir-list-test");
+            Directory.CreateDirectory(Path.Combine(dir, "z-folder"));
+            Directory.CreateDirectory(Path.Combine(dir, "a-folder"));
+            File.WriteAllText(Path.Combine(dir, "b.json"), "{}");
+            File.WriteAllText(Path.Combine(dir, "a.config"), "<Settings />");
+            File.WriteAllText(Path.Combine(dir, "c.log"), "x");
+            File.WriteAllText(Path.Combine(dir, "d.txt"), "x");
+
+            var list = new ConfigLogService().ListDirectory(dir);
+            AssertEqual("6", list.Count.ToString(), "目录项数");
+            Assert(list[0].IsDirectory && list[1].IsDirectory, "目录应排在文件前面");
+            AssertEqual("a-folder", list[0].Name, "目录按名称排序");
+            AssertEqual("folder", list[0].Kind, "目录分类");
+            AssertEqual("config", list.First(e => e.Name == "a.config").Kind, "配置文件分类");
+            AssertEqual("json", list.First(e => e.Name == "b.json").Kind, "JSON 分类");
+            AssertEqual("log", list.First(e => e.Name == "c.log").Kind, "日志分类");
+            AssertEqual("other", list.First(e => e.Name == "d.txt").Kind, "其他文件分类");
         }
 
         // ---------------- 基础设施 ----------------
