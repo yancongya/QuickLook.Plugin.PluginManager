@@ -13,7 +13,7 @@
 - [ ] 中英文 README、开发文档、落地页能力与依赖一致
 - [ ] README 已拆成 `README.md`（English）+ `README.zh-CN.md`（简中），顶部有语言切换，两份章节/链接一一对等（模板：SKILL.md §3.1、templates/README*.skeleton.md）
 - [ ] README 顶部居中放 Logo（96px）、一行真实 shields.io 勋章（release/CI/license/QuickLook/platform/路线特性）与语言切换；随后是相关仓库表（quicklook-workspace、quicklook-plugin-ship、同系列三仓、QuickLook）
-- [ ] 界面预览使用落地页同源 `docs/assets/` 真实截图或已标注的示意图；演示视频源文件统一 `docs/assets/showcase.mp4` 且经 faststart 与解码校验
+- [ ] 界面预览使用落地页同源 `docs/assets/` 真实截图或已标注的示意图；`README.md` 用 `real-tab-*.en.png`、`README.zh-CN.md` 用 `real-tab-*.zh.png`，由仓库内 `Scripts/capture-screenshots.ps1` 生成（固定尺寸、2× 像素、清洗夹具数据根、无本机用户名）；`-Check` 全部 PASS，无旧的无语言后缀截图引用；演示视频源文件统一 `docs/assets/showcase.mp4` 且经 faststart 与解码校验
 - [ ] README 内嵌演示视频使用 GitHub 附件 URL 单独成行（不是 `[▶ showcase.mp4](docs/assets/showcase.mp4)` 普通链接，也不手写 `<video>`）；GitHub 页面 HTML 已渲染 `<video controls>` 且签名视频源返回 200
 - [ ] README 截图用标准 Markdown 语法（仅顶部居中块用 `<p align="center">`），无原始 HTML `<img>`；使用方法含入口步骤与操作表，注意事项如实写明路由边界、未验证环境、Unreleased 修复与只读/写操作区分
 - [ ] 标注网页模拟数据；保留批准的主题和模板结构
@@ -23,7 +23,7 @@
 - [ ] 下载精确包名；系列链接有效；SEO 和公开 URL 与真实部署状态一致
 
 ## 主插件与包
-- [ ] 宿主自动冒烟（命名管道，SKILL.md §9 / templates/host-smoke-test.ps1）跑过：正常文件、正常目录、junction 目录与文件、subst、负对照全 PASS，留退出码与窗口截图；预览已关、临时 junction/subst 已清
+- [ ] 宿主自动冒烟（命名管道，SKILL.md §9 / templates/host-smoke-test.ps1）跑过：正常文件、正常目录、junction 目录与文件、subst、负对照全 PASS，留退出码与窗口截图；预览已关、临时 junction/subst 已清；宿主冒烟截图仅作验收证据，不直接当 README 展示图
 - [ ] 自动冒烟覆盖不到的真机项逐条列待验（如未安装的 Store 版、真实空格热键手感），不混写成"已验收"
 - [ ] 合法/损坏/大文件/快速切换与资源释放；Manager 改用目录和操作确认场景
 - [ ] Scripts/build.ps1 命名与 CI/Metadata/程序集一致，PS 5.1 BOM 保持

@@ -40,15 +40,15 @@
 
 ## 界面预览
 
-以下图片与在线介绍页共用 `docs/assets/` 资源，均为真实 WPF 面板截图。另有约 56 秒的实机演示视频（按空格打开面板、切换页签、检查更新）：
+以下图片与在线介绍页共用 `docs/assets/` 资源，均为真实 WPF 面板截图（简体中文版；`README.md` 使用对应的英文版），由 `Scripts/capture-screenshots.ps1` 自动生成。另有约 56 秒的实机演示视频（按空格打开面板、切换页签、检查更新）：
 
 https://github.com/user-attachments/assets/fd56bcaf-253e-4b20-a13e-651f16e6e69e
 
 | 已安装 | 可安装 |
 | --- | --- |
-| ![已安装插件](docs/assets/real-tab-installed.png) | ![可安装插件](docs/assets/real-tab-catalog.png) |
+| ![已安装插件](docs/assets/real-tab-installed.zh.png?v=20261224_1) | ![可安装插件](docs/assets/real-tab-catalog.zh.png?v=20261224_1) |
 | **配置与日志** | **修复** |
-| ![配置与日志](docs/assets/real-tab-logs.png) | ![修复](docs/assets/real-tab-repair.png) |
+| ![配置与日志](docs/assets/real-tab-logs.zh.png?v=20261224_1) | ![修复](docs/assets/real-tab-repair.zh.png?v=20261224_1) |
 
 ## 安装
 
@@ -104,6 +104,13 @@ dotnet run -c Release --project Tests/QuickLook.Plugin.PluginManager.Tests/Quick
 powershell -ExecutionPolicy Bypass -File Scripts/test-host.ps1
 ```
 
+README / 落地页截图（真实 WPF 面板、受控夹具数据、zh-CN + en-US）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File Scripts/capture-screenshots.ps1
+powershell -ExecutionPolicy Bypass -File Scripts/capture-screenshots.ps1 -Check
+```
+
 产出 `QuickLook.Plugin.PluginManager.qlplugin`。
 
 ## 项目结构
@@ -115,7 +122,7 @@ powershell -ExecutionPolicy Bypass -File Scripts/test-host.ps1
 ├── Services/                       # 扫描、Wiki 目录、GitHub 温和检测/镜像下载、热更新、SHA-256 备份、配置日志、修复
 ├── Localization/                   # Loc / LocExtension 双语机制
 ├── Translations.config             # 中英文文案
-├── Scripts/                        # build.ps1 / pack-zip.ps1 / update-version.ps1 / test-cli.ps1 / test-host.ps1
+├── Scripts/                        # build.ps1 / pack-zip.ps1 / update-version.ps1 / test-cli.ps1 / test-host.ps1 / capture-screenshots.ps1
 └── Tests/                          # DataRootResolver 单元测试
 ```
 

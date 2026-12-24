@@ -1,7 +1,7 @@
 ---
 name: quicklook-plugin-ship
-description: 开发、维护、核对与交付 QuickLook 插件；用于 PAG、SVGA、AlphaVideo 和原生 WPF 插件管理器的主程序、落地页、文档、README 双语模板与截图/GitHub 附件内嵌演示视频资源、打包流水线、仓库 About 区元数据与通知订阅、Release 双语文案与 CI 门禁、Windows 宿主自动冒烟测试、Skills 同步对齐。触发于复制插件模板、制作同系列落地页、重写或排版 README、打包 qlplugin、检查版本与发布差异、补齐仓库简介官网与 topics、写或核对 Release 说明、同步插件开发规范、自动验证真实 QuickLook 宿主预览。不把网页演示验收当成 Windows 宿主验收。
-version: 2.4.2
+description: 开发、维护、核对与交付 QuickLook 插件；用于 PAG、SVGA、AlphaVideo 和原生 WPF 插件管理器的主程序、落地页、文档、README 双语模板与截图/GitHub 附件内嵌演示视频资源、打包流水线、仓库 About 区元数据与通知订阅、Release 双语文案与 CI 门禁、Windows 宿主自动冒烟测试、真实 WPF 面板自动截图与 README 资源校验、Skills 同步对齐。触发于复制插件模板、制作同系列落地页、重写或排版 README、打包 qlplugin、检查版本与发布差异、补齐仓库简介官网与 topics、写或核对 Release 说明、同步插件开发规范、自动验证真实 QuickLook 宿主预览。不把网页演示验收当成 Windows 宿主验收。
+version: 2.5.0
 ---
 
 # QuickLook 插件全链路对齐
@@ -43,7 +43,7 @@ version: 2.4.2
 - **开头再放「相关仓库」表**：固定列总管仓库 `quicklook-workspace`、规范仓库 `quicklook-plugin-ship`、同系列三个插件仓与 QuickLook 官方宿主，并各带一句定位。
 - **固定章节顺序**：简介（含落地页地址）→ 功能特性 → 界面预览 → 安装（下载精确 `.qlplugin`、空格预览、官方安装器、重启）→ 使用方法（入口步骤 + 操作/快捷键表）→ 注意事项 → 系统要求 → 从源码构建（含自动测试入口）→ 项目结构 → 反馈 → 更新日志 → 版权与许可。
 - **注意事项必须写真实边界**：路由限制（如 Manager 不接管 `.qlplugin`）、未实测环境（如 Store 版数据目录）、已合入 `master` 但未发版的修复要注明 `Unreleased`、只读操作与显式写操作分开写（清空日志会截断文件）、热更新/卸载的重启语义；不得空泛或夸大。
-- **资源只用落地页同源 `docs/assets/`**：界面预览放真实面板截图（`real-tab-*.png` 等，2×2 表格即可）；与网页 mockup 区分并如实标注，没有真实截图就不拿示意图冒充实拍。演示视频源文件统一命名 `docs/assets/showcase.mp4`（供落地页与本地预览，不删除）。
+- **资源只用落地页同源 `docs/assets/`**：界面预览放真实面板截图（`real-tab-*.en.png` / `real-tab-*.zh.png` 等，2×2 表格即可），由仓库内 `Scripts/capture-screenshots.ps1` 按 §9.1 生成；`README.md` 用英文版、`README.zh-CN.md` 用中文版。与网页 mockup 区分并如实标注，没有真实截图就不拿示意图冒充实拍。演示视频源文件统一命名 `docs/assets/showcase.mp4`（供落地页与本地预览，不删除）。
 - **截图用标准 Markdown**：`![alt](docs/assets/...)`；不要用原始 HTML `<img>`（部分本地 Markdown 渲染视图会过滤原始 HTML，导致图片空白）。顶部居中 Logo/勋章/语言切换的 `<p align="center">` 是唯一例外，本地扩展可能隐藏该块，验收以 GitHub 为准。
 - **演示视频必须用 GitHub 附件 URL 才能内嵌播放**：GitHub README 不支持 repo 相对路径 `.mp4` 内嵌，`[▶ showcase.mp4](docs/assets/showcase.mp4)` 只会渲染成普通链接。把 `docs/assets/showcase.mp4` 上传为 GitHub 附件（README 网页编辑器拖入，或 `gh attach .\docs\assets\showcase.mp4 -R <owner>/<repo>` 取得 URL 并提交 README），将 `https://github.com/user-attachments/assets/<uuid>` **单独成行**（前后留空行）放在界面预览说明下面；不要包成 Markdown 链接，也不要手写 `<video>`。提交后验收 GitHub README 页面 HTML 出现 `<video ... controls>` 且其签名视频源返回 200；不要用匿名 `curl` 直连 `user-attachments` URL 判断失效（可能返回 404，页面渲染时才生成可访问的签名源）。
 - **演示视频入库前处理**：`ffmpeg -i in.mp4 -c copy -an -movflags +faststart docs/assets/showcase.mp4`（无损重封装、去掉实测静音的 AAC 轨、索引前置），跑一次 `ffmpeg -v error -i out.mp4 -f null -` 校验可解码，再删源文件。
@@ -121,6 +121,17 @@ PluginManager v1.3.0 已落地完整基准实现（2026-12），其余三仓按�
 - 一次只覆盖本机装了的发行版（如普通安装版）。Store 版没有安装包就标待验，并给脚本留 `-DataRoot` 参数，装好后同脚本复用。
 - 不要把"模拟选中 + 模拟空格"当主方案：全局键盘钩子对非白名单按键有 1 秒抑制，`AutoCloseHolding` 与焦点时序都不可控，且会抢占用户正在用的输入焦点。真需要退回时才先重启 QuickLook、确认前景窗口是目标资源管理器窗口后再发键。
 - 脚本退出码 0/1，一条命令跑完，不需要人盯；不能自动化的真机项（如未安装的 Store 版、真实键盘热键手感）在报告里逐条写待验。
+
+### 9.1 真实面板自动截图与 README 资产
+
+宿主冒烟截图只作“真实宿主加载成功”的验收证据；README 与落地页展示图必须由仓库内 `Scripts/capture-screenshots.ps1` 生成，不再手工截图或把临时脚本放在 `%TEMP%`。
+
+- **真实面板 + 受控夹具**：加载 Release 插件 DLL 与真实面板类，离屏挂载到隐藏 Window，固定逻辑尺寸（基准 1000×700）、2× DPI（输出 2000×1400）、主题、语言、页签和选中项。夹具数据根放在 `%PUBLIC%\QuickLookScreenshots\<Product>`，通过 `DataRootResolver.SetForTests` 或插件等价的测试注入指向它；禁止在 README 截图里出现用户 `%APPDATA%`、用户名、个人插件列表或真实凭据。夹具 DLL 可用系统 `csc.exe` 编译带 `AssemblyFileVersion` 的空程序集，脚本结束自动清理。
+- **等待真实状态**：先给当前线程设置 `DispatcherSynchronizationContext`，再用 `DispatcherFrame` 泵消息并轮询真实列表/控件/文本；不要用固定 `Start-Sleep` 猜异步扫描或目录加载已完成。点击/选择走真实控件事件或既有选择方法，截图前重置滚动与悬停态。
+- **语言分套与固定命名**：输出 `docs/assets/real-tab-{installed,catalog,logs,repair}.{en,zh}.png`；`README.md` 引用 `.en.png`，`README.zh-CN.md` 引用 `.zh.png`。落地页初始 `src` 用默认语言资产，JS 按当前语言拼 `real-tab-<key>.<en|zh>.png` 并在切换语言时刷新；图片 `width`/`height`、CSS `aspect-ratio` 与生成尺寸一致，内容更新后递增 `?v=` 缓存版本。
+- **一条命令与只读校验**：无参数运行生成全部资产；`-Check` 只读校验文件存在、像素尺寸、非空白以及 README/落地页引用，禁止残留旧的无语言后缀 `real-tab-<tab>.png`，退出码 0/1。支持 `-Only`、`-Locale`、`-Theme`、`-OutDir`、`-KeepFixture`。`.ps1` 保持 UTF-8 BOM 与 PowerShell 5.1 兼容。
+- **验收边界**：字体/DPI 会带来像素噪声，不把截图 diff 作为 CI 硬门禁；`-Check` 与人工查看 contact sheet 即可。截图生成可放本机或 Windows CI artifact，不自动 commit 或部署 Pages；交付前确认无 PII、无裁切、无错位、无遗留旧图。
+- 模板见 `templates/ui-capture.ps1`；参考实现见 PluginManager 仓 `Scripts/capture-screenshots.ps1`（2026-12 起）。
 
 ## 10. 完成定义
 

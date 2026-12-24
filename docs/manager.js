@@ -14,9 +14,13 @@ let selectedTarget = 'installed';
 let selected = false;
 let heroOpen = false;
 
+function realShotAsset(key) {
+  return `./assets/real-tab-${key}.${english ? 'en' : 'zh'}.png?v=20261224_1`;
+}
+
 function switchShot(key) {
   shotTabs.forEach(b => b.setAttribute('aria-selected', String(b.dataset.shot === key)));
-  if (realShot) realShot.src = `./assets/real-tab-${key}.png?v=20261126_4`;
+  if (realShot) realShot.src = realShotAsset(key);
 }
 
 function heroStatus() {
@@ -195,7 +199,7 @@ function setStoryStep(idx) {
   if (storyBadge) storyBadge.textContent = `0${idx + 1} / 04`;
   if (storyTitle) storyTitle.textContent = t(...s.title);
   if (storyDesc) storyDesc.textContent = t(...s.desc);
-  if (storyImg) storyImg.src = `./assets/real-tab-${s.shot}.png?v=20261126_4`;
+  if (storyImg) storyImg.src = realShotAsset(s.shot);
   if (storyAssist && s.assist) storyAssist.innerHTML = s.assist();
   if (storyHotspot) storyHotspot.dataset.actionPos = String(idx);
   if (storyOverlay) storyOverlay.hidden = true;
@@ -287,6 +291,7 @@ document.getElementById('language')?.addEventListener('click', e => {
   });
   e.currentTarget.textContent = english ? 'EN' : 'CN';
   e.currentTarget.setAttribute('aria-label', english ? '切换到中文' : 'Switch to English');
+  if (heroOpen) switchShot(selectedTarget);
   heroStatus();
   setStoryStep(activeStory);
 });

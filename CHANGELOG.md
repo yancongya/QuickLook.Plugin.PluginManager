@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.4.0] - 2026-12-24
+
+### Added
+- Structured configuration viewer: XML `Settings` rendered as field cards, JSON formatting, directory drill-down, field descriptions, encoding/type labels, and clear empty/invalid config states.
+- Log viewer filters by line level and exception lines; config booleans can all be toggled directly and saved, and known enum values cycle on click with validation.
+- Each directory entry in the right-hand navigation pane now includes a purpose description.
+- `Scripts/capture-screenshots.ps1` generates eight localized real-panel screenshots (1000×700 logical viewport at 2×) with an 18-check `-Check` validation; READMEs display them in Markdown tables and the landing page switches images with language.
+- Regression coverage expanded to 23 resolver/config/log/directory tests.
+
+### Changed
+- README showcase video now embeds through a GitHub attachment URL.
+- Synced `quicklook-plugin-ship` v2.5.0 real-panel screenshot workflow and replicas.
+- English and Chinese copy for configuration field descriptions, type badges, encoding labels, and empty states are now aligned.
+
+### Fixed
+- Split status-bar translation keys (`StatusBar_Ready` / `StatusBar_Error`) from plugin status keys (`Status_Ready` / `Status_Error`) to remove duplicate-key conflicts and fill missing English strings.
+- Corrections to config-page button corner radii, label heights, and right-pane directory descriptions.
+
 ## [1.3.0] - 2026-12-17
 
 ### Fixed

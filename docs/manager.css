@@ -125,7 +125,7 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:30;op
 .folder-file{transition:opacity .18s ease,transform .18s ease}
 .folder-file.is-hidden{opacity:0;pointer-events:none;transform:scale(.94)}
 .real-shot-stage{position:relative;background:var(--surface);overflow:hidden}
-.real-shot-stage img{display:block;width:100%;height:auto;aspect-ratio:746/506;object-fit:contain}
+.real-shot-stage img{display:block;width:100%;height:auto;aspect-ratio:1000/700;object-fit:contain}
 .real-tab-hotspots{position:absolute;top:12.6%;left:2%;width:48%;height:7.6%;display:grid;grid-template-columns:12.5fr 12.5fr 16fr 10.5fr;gap:2px}
 .real-tab-hotspots button{border:0;border-radius:6px;background:transparent;cursor:pointer;transition:background .15s}
 .real-tab-hotspots button:hover{background:rgba(0,0,0,.045)}
