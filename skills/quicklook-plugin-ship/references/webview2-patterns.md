@@ -423,6 +423,7 @@ btnMeta.addEventListener('click', function(e) {
 // 6. 切换填充模式（setScaleMode / setContentMode）时，需同步将 canvas 尺寸设为容器尺寸并刷新（PAG 调用 updateSize）
 // 7. WebGL 已开启 alpha:true / premultipliedAlpha:false 时直接导出原生透明 PNG，勿用像素阈值暴力扣黑
 // 8. 保持原生黑白灰交互色，所有菜单项/选项/占位符均走 Translations.config 双语，部署备份目录放 %TEMP% 不留插件目录
+// 9. 顶部枚举型按钮统一“短按轮询、长按约 450ms/右键展开完整列表”：pointerdown 启动定时器并标记 longPressed，pointerup/cancel/leave 清理；click 在 longPressed 时只复位不切换，菜单已开时只关闭；松手不额外轮询，键盘快捷键保持循环。背景按钮按 默认/棋盘格/白/黑 循环，长按打开自定义色板
 
 // 自定义滚动条
 #metaPanel::-webkit-scrollbar { width: 4px; }

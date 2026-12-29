@@ -1,7 +1,7 @@
 ---
 name: quicklook-plugin-ship
 description: 开发、维护、核对与交付 QuickLook 插件；用于 PAG、SVGA、AlphaVideo 和原生 WPF 插件管理器的主程序、落地页、文档、README 双语模板与截图/GitHub 附件内嵌演示视频资源、打包流水线、仓库 About 区元数据与通知订阅、Release 双语文案与 CI 门禁、Windows 宿主自动冒烟测试、真实 WPF 面板自动截图与 README 资源校验、Skills 同步对齐。触发于复制插件模板、制作同系列落地页、重写或排版 README、打包 qlplugin、检查版本与发布差异、补齐仓库简介官网与 topics、写或核对 Release 说明、同步插件开发规范、自动验证真实 QuickLook 宿主预览。不把网页演示验收当成 Windows 宿主验收。
-version: 2.5.0
+version: 2.5.1
 ---
 
 # QuickLook 插件全链路对齐
@@ -35,6 +35,7 @@ version: 2.5.0
 - Alpha 的不确定检测可能沿用几何初筛；不能承诺任何普通视频都绝不接管。相关项目链接不等于完整格式兼容承诺。
 - README 中英对等，包含安装与重启、真实依赖、操作、构建入口、可用落地页或标明本地待发布。CHANGELOG 已编号版本必须与 tag/Release 对照，未发布内容不可冒充已发版。
 - 页面是示意图时明确标注；不得伪造设备状态、下载进度实测或把演示动作描述成本地文件操作。
+- 顶部栏枚举型按钮（背景切换、预览/拼接模式、倍速等）交互统一：短按循环切换常用状态，长按约 450ms（及右键）才展开完整菜单或色板；长按松手不得触发额外轮询，菜单打开时再次点击只关闭不切换；键盘快捷键保持循环语义，相关 `BTN_*` 翻译、README 与 CHANGELOG 同步更新。
 
 ### 3.1 README 双语模板（基准：PluginManager，2026-12 起）
 
