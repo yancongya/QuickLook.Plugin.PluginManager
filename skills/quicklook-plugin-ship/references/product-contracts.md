@@ -8,10 +8,14 @@
 - 功能、快捷键、主题来自播放器实现；网页 Space 是 QuickLook 开窗流程，不能冒充播放器内 Space 快捷键。
 
 ## AlphaVideoViewer
-- Plugin.cs：MP4/MOV/M4V、Priority、vapc 快速路径、FrameProbe.NotAlpha 回退和不确定时保留初筛。
+- Plugin.cs 支持 MP4/MOV/M4V，保留强制命名、vapc 快速路径。普通探测仅在 FrameProbe 明确为 AlphaLike 时接管。
 - Probing/Mp4Probe.cs、FrameProbe.cs：元数据与采样识别。
 - Resources/Web/alpha-compositor.js：两个源矩形、Alpha 与 RGB 预乘合成，不等于两个独立文件。
 - 原理插图可用两张图解释通道，需标明实际通常打包在同一视频。不可把一切黑底视频或所有 YYEVA 动态素材承诺为受支持。
+
+## Galacean Effects 与 MotionViewer
+- GalaceanSceneDetector.cs 识别顶层 playerVersion 和 compositions，ZIP 内继续检查场景。普通 JSON 和 ZIP 应交回宿主。
+- MotionViewer 只注册一个具体 IViewer。格式接管为顶栏独立按钮，关闭某格式后下次预览继续匹配宿主的其他插件。独立版不显示此按钮。详见 [共用播放器与回归流程](motion-core.md)。
 
 ## PluginManager
 - Plugin.cs + DataRootResolver：QuickLook 数据根目录路径；.qlplugin 明确交给官方安装器。

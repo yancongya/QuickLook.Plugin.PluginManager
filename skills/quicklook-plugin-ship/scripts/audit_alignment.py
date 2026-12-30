@@ -50,6 +50,28 @@ def audit(workspace,remote=None):
             repo=remote_record.get('repo',{})
             if repo.get('ok') and not json.loads(repo['data']).get('homepage'):flag('homepage-empty','Repository homepage is empty')
         result['repositories'].append(record)
+    core=workspace/'MotionViewer.Core/Shared'
+    if core.is_dir():
+        result['motionCore']=[]
+        for name in ['pagviewer','SvgaViewer','alphavideoviewer','galaceaneffectsviewer']:
+            folder=workspace/name
+            stale=[]
+            for src in sorted(core.rglob('*')):
+                if not src.is_file():continue
+                rel=src.relative_to(core)
+                copy=folder/'MotionCore'/rel
+                if not copy.is_file() or copy.read_bytes().replace(b'\r\n',b'\n')!=src.read_bytes().replace(b'\r\n',b'\n'):
+                    stale.append(rel.as_posix())
+            pages=list((folder/'Resources/Web').glob('*.html'))
+            page=text(folder, 'Resources/Web/'+pages[0].name) if len(pages)==1 else ''
+            scripts=['motion-layout.js','motion-ui.js','motion-interactions.js']
+            offsets=[page.find('src="'+file+'"') for file in scripts]
+            bindings=['bindTimeline','bindAudio','bindShortcuts','bindPerfPanel']
+            result['motionCore'].append(dict(module=name,staleFiles=stale,
+                sharedPlayerOrder=all(i>=0 for i in offsets) and offsets==sorted(set(offsets)),
+                sharedBindings=all('MotionUI.'+method+'(' in page for method in bindings),
+                moduleTargets=(folder/'MotionModule.targets').is_file(),
+                bundleCapture='BundleBin' in text(folder,'Scripts/capture-screenshots.ps1')))
     return result
 
 if __name__=='__main__':

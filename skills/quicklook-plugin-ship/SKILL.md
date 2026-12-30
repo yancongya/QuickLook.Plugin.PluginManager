@@ -111,6 +111,8 @@ PluginManager v1.3.0 已落地完整基准实现（2026-12），其余三仓按�
 
 ## 9. Windows 宿主自动冒烟测试（命名管道）
 
+涉及 PAG、SVGA、Alpha Video、Galacean Effects 或 MotionViewer 时，先读 [共用播放器与回归流程](references/motion-core.md)。修改公共框架只编辑工作区的 MotionViewer.Core/Shared，格式模块由各仓 MotionModule.targets 声明。独立仓没有总工作区时可直接使用已同步的 MotionCore 快照构建。保留原有格式判定和独立版安装方式。第三轮起，公共控件由 motion-layout.js 创建，通用交互在 motion-ui.js 和 motion-interactions.js 绑定。改动后需验证独立版和合并版的同一组交互，另行记录真实宿主结果。
+
 真实 QuickLook 宿主验收不要默认交给人工。QuickLook 自带单实例命名管道 `QuickLook.App.Pipe.<当前用户SID>`（SID 取 `WindowsIdentity.GetCurrent().User.Value`），与全局热键走同一个入口，可直接驱动已安装的宿主与真实插件 DLL：
 
 - `Toggle|<绝对路径>|` → `ViewWindowManager.TogglePreview(path)`，等价于在资源管理器里选中该项按空格；`Close` 关闭预览；`Invoke|<路径>|` 只开不切。
