@@ -15,7 +15,7 @@
 
 <p align="center"><a href="README.md">English</a> | <a href="README.zh-CN.md">简体中文</a></p>
 
-A native WPF plugin for [QuickLook](https://github.com/QL-Win/QuickLook) that opens a plugin management panel when you preview QuickLook's own data folder — browse, update, back up, and repair plugins without leaving the preview window.
+A native WPF plugin for [QuickLook](https://github.com/QL-Win/QuickLook) that opens a plugin management panel when you preview QuickLook's own data folder — browse, update, back up, and repair plugins without leaving the preview window. Target: QuickLook's data directory, not a file-format viewer; `.qlplugin` files are handled by the official PluginInstaller.
 
 Landing page: https://yancongya.github.io/QuickLook.Plugin.PluginManager/
 
@@ -23,7 +23,6 @@ Landing page: https://yancongya.github.io/QuickLook.Plugin.PluginManager/
 
 | Repository | Description |
 | --- | --- |
-| [quicklook-workspace](https://github.com/yancongya/quicklook-workspace) | Workspace (meta) repository for the QuickLook plugin family: shared scripts and manifest |
 | [quicklook-plugin-ship](https://github.com/yancongya/quicklook-plugin-ship) | Development and release guidelines (Agent Skill) for the plugin family |
 | [QuickLook.Plugin.SvgaViewer](https://github.com/yancongya/QuickLook.Plugin.SvgaViewer) | SVGA animation preview plugin |
 | [QuickLook.Plugin.PagViewer](https://github.com/yancongya/QuickLook.Plugin.PagViewer) | PAG animation preview plugin |

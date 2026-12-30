@@ -269,3 +269,21 @@ html.has-reveals [data-reveal=visible]{opacity:1;transform:none}
 @keyframes hf-scan{from{transform:scaleX(.1)}to{transform:scaleX(1)}}
 @keyframes hf-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.pm-mini-row.is-target,.pm-mini-btn,.pm-mini-progress i,.pm-flow-arrow,.pm-ms-splitter,.pm-probe-row i,.hf-ring,.hf-scan-bar i,.hf-swap-arrow,html.has-reveals [data-reveal]{animation:none!important;transition:none!important;opacity:1!important;transform:none!important}}
+
+/* Mobile polish: 44px header/nav targets and clearer feature-step pills. */
+@media(max-width:900px){
+ .story-dots button{min-height:44px;padding:10px 14px;font-size:13px}
+}
+@media(max-width:680px){
+ body .site-brand{min-height:44px}
+ .desktop-nav{flex-direction:column;align-items:stretch;gap:0;padding:6px 18px 12px}
+ .desktop-nav a{min-height:44px;font-size:14px}
+ .header-actions>button,.header-cta{min-height:44px}
+ .header-cta{display:inline-flex;align-items:center}
+ .story-dots{gap:8px}
+ .story-dots button{min-height:44px;padding:10px 14px;font-size:13px}
+ .faq-list summary{min-height:48px}
+ .page-footer a{display:inline-flex;align-items:center;min-height:44px}
+ .hero-quicklinks>a{display:inline-flex;align-items:center;min-height:44px}
+ .page-footer .footer-fine{font-size:11px}
+}

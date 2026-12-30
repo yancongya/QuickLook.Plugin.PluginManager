@@ -216,6 +216,8 @@ storyHotspot?.addEventListener('click', () => {
   storyOverlay.hidden = false;
   storyOverlay.querySelector('.so-close')?.addEventListener('click', () => {
     storyOverlay.hidden = true;
+    storyManual = false;
+    scheduleStory();
   });
 });
 
@@ -233,6 +235,8 @@ storyDots.forEach(btn =>
     storyManual = true;
     clearTimeout(storyTimer);
     setStoryStep(Number(btn.dataset.storyStep));
+    storyManual = false;
+    scheduleStory();
   })
 );
 storyTabs.forEach(btn =>
@@ -240,6 +244,8 @@ storyTabs.forEach(btn =>
     storyManual = true;
     clearTimeout(storyTimer);
     setStoryStep(Number(btn.dataset.storyTab));
+    storyManual = false;
+    scheduleStory();
   })
 );
 setStoryStep(0);
