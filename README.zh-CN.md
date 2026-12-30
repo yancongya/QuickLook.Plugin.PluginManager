@@ -29,6 +29,8 @@
 | [QuickLook.Plugin.AlphaVideoViewer](https://github.com/yancongya/QuickLook.Plugin.AlphaVideoViewer) | Alpha 透明视频预览插件 |
 | [QuickLook](https://github.com/QL-Win/QuickLook) | QuickLook 官方宿主 |
 
+> 开发与发版请配合全局 [quicklook-plugin-ship](https://github.com/yancongya/quicklook-plugin-ship) Agent Skill 使用：通过 `skilldo install --url https://github.com/yancongya/quicklook-plugin-ship` 安装，本地开发可用 `skilldo track-local` 指向本地仓库；本仓库不内嵌 Skill 副本。
+
 ## 功能特性
 
 - **已安装插件管理**：分组切换（全部 / 用户插件 / 内置插件）、搜索过滤、仅看可更新、一键热更新（自动备份旧版并在退出重启后替换）、批量全部更新、安全卸载

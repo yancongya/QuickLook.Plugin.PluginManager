@@ -29,6 +29,8 @@ Landing page: https://yancongya.github.io/QuickLook.Plugin.PluginManager/
 | [QuickLook.Plugin.AlphaVideoViewer](https://github.com/yancongya/QuickLook.Plugin.AlphaVideoViewer) | Alpha-channel transparent video preview plugin |
 | [QuickLook](https://github.com/QL-Win/QuickLook) | QuickLook host application |
 
+> Development and release work uses the global [quicklook-plugin-ship](https://github.com/yancongya/quicklook-plugin-ship) Agent Skill. Install it with `skilldo install --url https://github.com/yancongya/quicklook-plugin-ship` (or `skilldo track-local` for a local checkout); this repository does not bundle a copy.
+
 ## Features
 
 - **Installed plugin management**: segmented groups (`All` / `User plugins` / `Built-in`), live search, `Updates only` filter, one-click hot-update (backs up the old folder and swaps it in after QuickLook restarts), `Update all`, and safe uninstall
