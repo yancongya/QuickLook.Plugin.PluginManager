@@ -23,11 +23,13 @@ One-line positioning ({FormatFullName} / data folder) + landing page URL: https:
 
 | Repository | Description |
 | --- | --- |
-| [quicklook-workspace](https://github.com/yancongya/quicklook-workspace) | Workspace (meta) repository for the QuickLook plugin family: shared scripts and manifest |
 | [quicklook-plugin-ship](https://github.com/yancongya/quicklook-plugin-ship) | Development and release guidelines (Agent Skill) for the plugin family |
 | [QuickLook.Plugin.SvgaViewer](https://github.com/yancongya/QuickLook.Plugin.SvgaViewer) | SVGA animation preview plugin |
 | [QuickLook.Plugin.PagViewer](https://github.com/yancongya/QuickLook.Plugin.PagViewer) | PAG animation preview plugin |
 | [QuickLook.Plugin.AlphaVideoViewer](https://github.com/yancongya/QuickLook.Plugin.AlphaVideoViewer) | Alpha-channel transparent video preview plugin |
+| [QuickLook.Plugin.GalaceanEffectsViewer](https://github.com/yancongya/QuickLook.Plugin.GalaceanEffectsViewer) | Galacean Effects scene preview plugin |
+| [QuickLook.Plugin.MotionViewer](https://github.com/yancongya/QuickLook.Plugin.MotionViewer) | Aggregate preview plugin for PAG, SVGA, Alpha Video and Galacean Effects |
+| [QuickLook.Plugin.PluginManager](https://github.com/yancongya/QuickLook.Plugin.PluginManager) | Plugin manager for QuickLook's data folder |
 | [QuickLook](https://github.com/QL-Win/QuickLook) | QuickLook host application |
 
 ## Features
@@ -107,6 +109,10 @@ The package is `QuickLook.Plugin.{ProductName}.qlplugin`.
 ├── Scripts/                        # build.ps1 / test-host.ps1 etc.
 └── docs/                           # Landing page and docs/assets
 ```
+
+### Shared core and maintenance
+
+Player plugins must explain which format's detection/adapter business this repository owns, that the shared WPF/WebView2 shell and interactions live in `MotionViewer.Core/Shared`, and that this repository's `MotionCore/` is a synced snapshot verified by `manifest.json` and must not be edited by hand; MotionViewer reuses the shared core and four format modules, the aggregate workspace build syncs the core and uses the latest format modules automatically, while standalone Priority and packages are released separately. (Delete this section for non-player plugins.)
 
 ## Feedback
 

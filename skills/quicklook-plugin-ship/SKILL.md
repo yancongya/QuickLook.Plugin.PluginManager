@@ -1,12 +1,12 @@
 ---
 name: quicklook-plugin-ship
-description: 开发、维护、核对与交付 QuickLook 插件；用于 PAG、SVGA、AlphaVideo 和原生 WPF 插件管理器的主程序、落地页、文档、README 双语模板与截图/GitHub 附件内嵌演示视频资源、打包流水线、仓库 About 区元数据与通知订阅、Release 双语文案与 CI 门禁、Windows 宿主自动冒烟测试、真实 WPF 面板自动截图与 README 资源校验、Skills 同步对齐。触发于复制插件模板、制作同系列落地页、重写或排版 README、打包 qlplugin、检查版本与发布差异、补齐仓库简介官网与 topics、写或核对 Release 说明、同步插件开发规范、自动验证真实 QuickLook 宿主预览。不把网页演示验收当成 Windows 宿主验收。
-version: 2.5.1
+description: 开发、维护、核对与交付 QuickLook 插件；覆盖 PAG、SVGA、AlphaVideo、Galacean Effects 播放器、MotionViewer 聚合预览插件、MotionCore 共享核心与原生 WPF 插件管理器的主程序、落地页、文档、README 双语模板与截图/GitHub 附件内嵌演示视频资源、打包流水线、仓库 About 区元数据与通知订阅、Release 双语文案与 CI 门禁、Windows 宿主自动冒烟测试、真实 WPF 面板自动截图与 README 资源校验、Skills 同步对齐。触发于复制插件模板、制作同系列落地页、重写或排版 README、说明共享核心与聚合版维护关系、打包 qlplugin、检查版本与发布差异、补齐仓库简介官网与 topics、写或核对 Release 说明、同步插件开发规范、自动验证真实 QuickLook 宿主预览。不把网页演示验收当成 Windows 宿主验收。
+version: 2.6.0
 ---
 
 # QuickLook 插件全链路对齐
 
-覆盖四条实现路线，不强制统一渲染技术、品牌色、面板或功能。先核对证据，再改所需层；保留既有未提交文件。
+覆盖四条独立实现路线；其中 PAG、SVGA、Alpha Video、Galacean Effects 是 MotionCore 共享核心下的四个格式模块，并可由聚合预览插件 MotionViewer 统一引用，PluginManager 保持独立。不强制统一渲染技术、品牌色、面板或功能。先核对证据，再改所需层；保留既有未提交文件。
 
 ## 1. 从事实开始
 
@@ -20,9 +20,11 @@ version: 2.5.1
 
 | 插件 | 实现 / 输入 | 核对重点 |
 |---|---|---|
-| PagViewer | WebView2 + libpag WASM；.pag；当前 Priority 0 | PAG 文件头、SDK 资源、逐帧/缩放/音量/PNG、透明信息性能一体面板、独立结构抽屉 |
-| SvgaViewer | WebView2 + SVGAPlayer；.svga 1.x/2.x；当前 Priority 10 | 1.x ZIP 与 2.x zlib，JSZip/JSZipUtils；不可把历史错名资产当正确包 |
-| AlphaVideoViewer | WebView2 + 自写 WebGL；.mp4/.mov/.m4v；当前 Priority 100 | vapc 优先，像素检测兜底；不承诺全部 YYEVA 动态替换能力 |
+| PagViewer | WebView2 + libpag WASM；.pag；当前 Priority 0 | PAG 文件头、SDK 资源、逐帧/缩放/音量/PNG、透明信息性能一体面板、独立结构抽屉；`MotionCore/` 为共享核心快照 |
+| SvgaViewer | WebView2 + SVGAPlayer；.svga 1.x/2.x；当前 Priority 10 | 1.x ZIP 与 2.x zlib，JSZip/JSZipUtils；不可把历史错名资产当正确包；`MotionCore/` 为共享核心快照 |
+| AlphaVideoViewer | WebView2 + 自写 WebGL；.mp4/.mov/.m4v；当前 Priority 100 | vapc 优先，像素检测兜底；不承诺全部 YYEVA 动态替换能力；`MotionCore/` 为共享核心快照 |
+| GalaceanEffectsViewer | WebView2 + `@galacean/effects`；.json/.zip；当前 Priority 20 | 顶层 `playerVersion`/`compositions` 与 ZIP 内场景检测；普通 JSON/ZIP 交回宿主；`MotionCore/` 为共享核心快照 |
+| MotionViewer | WebView2 聚合四格式；当前 Priority 101；格式接管菜单 | 复用 MotionCore 与四个格式模块，不重复格式判定；总工作区构建自动同步核心并使用最新模块；独立版不显示接管菜单 |
 | PluginManager | 原生 WPF，无 WebView2；QuickLook 数据根目录；当前 Priority 100 | 明确排除 .qlplugin；官方安装器交接；受保护插件；延迟删除 |
 
 这些值是已核对的当前实现，不是未来所有插件的默认值。路由/限制与证据锚点见 references/product-contracts.md。仅 WebView2 路线需要 references/webview2-patterns.md；Manager 不需要浏览器播放器、音量、PNG 导出或自动隐藏播放栏。
@@ -41,13 +43,20 @@ version: 2.5.1
 
 - **拆分为两份对等文档**：`README.md`（English，GitHub 默认）+ `README.zh-CN.md`（简体中文）。两份章节数、顺序、表格与链接一一对应，语义对等不增减条目。骨架见 `templates/README.en.skeleton.md` / `templates/README.skeleton.md`。
 - **顶部居中三件套**：用 `<p align="center">` 依次居中放 ① Logo（`<img src="docs/assets/<product>-logo.*" width="96" height="96">`，SVG 源文件也应有固有 `width`/`height`，不要只写 `viewBox`）② 一行 shields.io 勋章（release、CI build、license 三个带链接的真实状态徽章 + QuickLook 4.x、platform、产品路线特性如 `WPF native · no WebView2`；链接指向真实 Releases / Actions / LICENSE，新增前先确认 URL 返回图片）③ 语言切换 `English | 简体中文`。图片内容更新后给 URL 加 `?v=N` 绕过 GitHub camo 缓存（同 URL 会继续返回旧图）。
-- **开头再放「相关仓库」表**：固定列总管仓库 `quicklook-workspace`、规范仓库 `quicklook-plugin-ship`、同系列三个插件仓与 QuickLook 官方宿主，并各带一句定位。
+- **开头再放「相关仓库」表**：固定列规范仓库 `quicklook-plugin-ship`、同系列公开插件仓（播放器独立仓、MotionViewer 聚合预览仓、PluginManager，按实际产品列出其余仓）与 QuickLook 官方宿主，并各带一句定位；不要把私有工作仓库写进公开 README。
 - **固定章节顺序**：简介（含落地页地址）→ 功能特性 → 界面预览 → 安装（下载精确 `.qlplugin`、空格预览、官方安装器、重启）→ 使用方法（入口步骤 + 操作/快捷键表）→ 注意事项 → 系统要求 → 从源码构建（含自动测试入口）→ 项目结构 → 反馈 → 更新日志 → 版权与许可。
 - **注意事项必须写真实边界**：路由限制（如 Manager 不接管 `.qlplugin`）、未实测环境（如 Store 版数据目录）、已合入 `master` 但未发版的修复要注明 `Unreleased`、只读操作与显式写操作分开写（清空日志会截断文件）、热更新/卸载的重启语义；不得空泛或夸大。
 - **资源只用落地页同源 `docs/assets/`**：界面预览放真实面板截图（`real-tab-*.en.png` / `real-tab-*.zh.png` 等，2×2 表格即可），由仓库内 `Scripts/capture-screenshots.ps1` 按 §9.1 生成；`README.md` 用英文版、`README.zh-CN.md` 用中文版。与网页 mockup 区分并如实标注，没有真实截图就不拿示意图冒充实拍。演示视频源文件统一命名 `docs/assets/showcase.mp4`（供落地页与本地预览，不删除）。
 - **截图用标准 Markdown**：`![alt](docs/assets/...)`；不要用原始 HTML `<img>`（部分本地 Markdown 渲染视图会过滤原始 HTML，导致图片空白）。顶部居中 Logo/勋章/语言切换的 `<p align="center">` 是唯一例外，本地扩展可能隐藏该块，验收以 GitHub 为准。
 - **演示视频必须用 GitHub 附件 URL 才能内嵌播放**：GitHub README 不支持 repo 相对路径 `.mp4` 内嵌，`[▶ showcase.mp4](docs/assets/showcase.mp4)` 只会渲染成普通链接。把 `docs/assets/showcase.mp4` 上传为 GitHub 附件（README 网页编辑器拖入，或 `gh attach .\docs\assets\showcase.mp4 -R <owner>/<repo>` 取得 URL 并提交 README），将 `https://github.com/user-attachments/assets/<uuid>` **单独成行**（前后留空行）放在界面预览说明下面；不要包成 Markdown 链接，也不要手写 `<video>`。提交后验收 GitHub README 页面 HTML 出现 `<video ... controls>` 且其签名视频源返回 200；不要用匿名 `curl` 直连 `user-attachments` URL 判断失效（可能返回 404，页面渲染时才生成可访问的签名源）。
 - **演示视频入库前处理**：`ffmpeg -i in.mp4 -c copy -an -movflags +faststart docs/assets/showcase.mp4`（无损重封装、去掉实测静音的 AAC 轨、索引前置），跑一次 `ffmpeg -v error -i out.mp4 -f null -` 校验可解码，再删源文件。
+
+### 3.2 共享核心与聚合预览说明（2026-12 起）
+
+- 播放器插件族的公共层只在 `MotionViewer.Core/Shared` 维护；PAG / SVGA / Alpha Video / Galacean Effects 各独立仓只维护自己的格式判定（`Format.CanHandle` / `Priority` / 检测器）、播放适配器、格式专属界面和引擎运行库。`MotionModule.targets` 是独立版与聚合版共用的模块声明。
+- 各独立仓的 `MotionCore/` 是 `sync-motion-core.py` 生成的共享核心快照（带 `manifest.json`），README 必须说明它不要手改；公共修复回到共享核心，验证独立版与聚合版后同步。
+- 总预览插件 `QuickLook.Plugin.MotionViewer` 复用共享核心与四个格式模块（Priority 101，带接管菜单）。总工作区 `scripts/build-motion.ps1` 先自动同步核心快照，再直接用四个格式模块的最新源码构建 MotionViewer；README 必须说明共享核心修复和格式业务更新会在下一次聚合版构建时自动进入总预览插件，但独立插件的 Priority 与安装包仍分别维护和发布。
+- 五个播放器插件（PagViewer、SvgaViewer、AlphaVideoViewer、GalaceanEffectsViewer、MotionViewer）的 `README.md` / `README.zh-CN.md` 必须成对说明：本仓库业务边界、`MotionCore` 共享快照不要手改、聚合版复用与自动构建关系、独立版 Priority/发布边界。相关仓库表用公开仓链接，项目结构后放 `### 共用核心与维护方式` / `### Shared core and maintenance` 对等段落。
 
 ## 4. 同系列落地页
 
@@ -73,7 +82,7 @@ version: 2.5.1
 
 ## 6. Skill 源和副本同步
 
-规范源是独立 quicklook-plugin-ship 仓库。四个插件的 skills/quicklook-plugin-ship 是可随仓库携带的副本，不能各改各的。
+规范源是独立 quicklook-plugin-ship 仓库。各插件仓的 `skills/quicklook-plugin-ship` 是随仓库携带的副本（含四个独立播放器仓、PluginManager 与总工作区聚合版），不能各改各的。
 
 - 改源前保存基线；同步用 scripts/sync_replicas.py，默认 dry-run。只覆盖仍等于基线的文件；目标本地改动/额外文件报冲突，不强行清理。
 - 部分拉取的仓库只增加 skills/quicklook-plugin-ship，保留原 sparse 列表；不展开样例和官方主程序。
@@ -84,18 +93,18 @@ version: 2.5.1
 
 ## 7. 仓库 About 区与通知订阅
 
-About 区（description / website / topics）是插件被发现的第一层。四个插件仓同批核对，不留空项，也不各写各的句式。
+About 区（description / website / topics）是插件被发现的第一层。各公开插件仓同批核对，不留空项，也不各写各的句式。
 
 - description 统一 `QuickLook plugin for <做什么>`：一句英文、无句号、不带版本号，只写已实现的主能力，不写未发布计划。同系列并排看要能直接横向对比。
 - website 填该仓自己的 Pages 地址 `https://yancongya.github.io/<Repo>/`。填之前先确认 `GET /repos/{owner}/{repo}/pages` 的 `status` 为 `built`；未部署或构建失败就留空并说明，不填占位域名、不把"插件构建成功"当 Pages 已发布。
 - topics 基线为 `quicklook,quicklook-plugin,qlplugin,windows`，再补 1–2 个本品类词：`svga` / `pag`+`libpag` / `alpha-video`+`vap` / `plugin-manager`。全小写、连字符分词，不堆无关热词。
-- 校验以 API 回读为准，不看网页猜：`gh api repos/<owner>/<repo> --jq '[.name,.description,.homepage,(.topics|join(","))]|@tsv'`，四仓并排过一遍；批量可用 `gh repo list <owner> --limit 300` 循环。
+- 校验以 API 回读为准，不看网页猜：`gh api repos/<owner>/<repo> --jq '[.name,.description,.homepage,(.topics|join(","))]|@tsv'`，各插件仓并排过一遍；批量可用 `gh repo list <owner> --limit 300` 循环。
 - 国内网络直连 `github.io` 常超时，本地 HTTP 探测失败不能判定页面失效。以 Pages 构建状态加仓库内落地页源码为证据，并在报告里注明"未做浏览器层验证"。
 - 新建或接管仓库后立即订阅通知，否则 issue / PR / Discussion 全部静默：`gh api -X PUT repos/<owner>/<repo>/subscription -F subscribed=true -F ignored=false`。档位必须是 All Activity；默认的 Participating and @mentions 不推他人新开的 issue，owner 身份本身不产生任何通知。
 
 ## 8. Release 说明与 CI 门禁
 
-PluginManager v1.3.0 已落地完整基准实现（2026-12），其余三仓按同一结构迁移；结构源自 iSparta 的 `.github/release-notes` + `release.yml`。不要用 `softprops/action-gh-release@v2` 的 `generate_release_notes: true` 省事——正文只剩一行 Full Changelog，这就是"发布说明简陋"的根因。改为「文案入库 + CI 校验 + body_path 发布」，模板见 templates/release-notes.md。
+PluginManager v1.3.0 已落地完整基准实现（2026-12），其余插件仓按同一结构迁移；结构源自 iSparta 的 `.github/release-notes` + `release.yml`。不要用 `softprops/action-gh-release@v2` 的 `generate_release_notes: true` 省事——正文只剩一行 Full Changelog，这就是"发布说明简陋"的根因。改为「文案入库 + CI 校验 + body_path 发布」，模板见 templates/release-notes.md。
 
 - **参考实现（PluginManager）**：文案 `.github/release-notes/<tag>.md`；`Scripts/release-notes-scope.js` 复算用户可见提交数；`Scripts/assemble-release-notes.js` 校验双语结构、注入安装表与 compare 链接并自检；`.github/workflows/build.yml` 在 tag 的 build job 先跑 `node Scripts/release-notes-scope.js $tag --check`（在 update-version/打包之前），独立 `release-notes` job 再跑 scope + assemble 并上传 `release-notes.md` 产物，`publish` 必须 `needs: [build, test, release-notes]`，使用 `body_path: release-notes.md` + `generate_release_notes: false`。
 - **本地验证**：`node Scripts/release-notes-scope.js vX.Y.Z --check` 与 `node Scripts/assemble-release-notes.js --tag vX.Y.Z --repo <owner>/<repo>`（也支持环境变量 `TAG` / `REPO`）；脚本生成的 `release-notes.md` 是临时产物，验证完删除，不提交。
@@ -111,7 +120,7 @@ PluginManager v1.3.0 已落地完整基准实现（2026-12），其余三仓按�
 
 ## 9. Windows 宿主自动冒烟测试（命名管道）
 
-涉及 PAG、SVGA、Alpha Video、Galacean Effects 或 MotionViewer 时，先读 [共用播放器与回归流程](references/motion-core.md)。修改公共框架只编辑工作区的 MotionViewer.Core/Shared，格式模块由各仓 MotionModule.targets 声明。独立仓没有总工作区时可直接使用已同步的 MotionCore 快照构建。保留原有格式判定和独立版安装方式。第三轮起，公共控件由 motion-layout.js 创建，通用交互在 motion-ui.js 和 motion-interactions.js 绑定。改动后需验证独立版和合并版的同一组交互，另行记录真实宿主结果。
+涉及 PAG、SVGA、Alpha Video、Galacean Effects 或 MotionViewer 时，先读 [共用播放器与回归流程](references/motion-core.md)。修改公共框架只编辑工作区的 MotionViewer.Core/Shared，格式模块由各仓 MotionModule.targets 声明。独立仓没有总工作区时可直接使用已同步的 MotionCore 快照构建。保留原有格式判定和独立版安装方式。第三轮起，公共控件由 motion-layout.js 创建，通用交互在 motion-ui.js 和 motion-interactions.js 绑定。改动后需验证独立版和合并版的同一组交互，另行记录真实宿主结果；README/Skill 架构说明按 §3.2 同步。
 
 真实 QuickLook 宿主验收不要默认交给人工。QuickLook 自带单实例命名管道 `QuickLook.App.Pipe.<当前用户SID>`（SID 取 `WindowsIdentity.GetCurrent().User.Value`），与全局热键走同一个入口，可直接驱动已安装的宿主与真实插件 DLL：
 

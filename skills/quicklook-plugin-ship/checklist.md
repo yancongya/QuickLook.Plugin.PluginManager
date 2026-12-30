@@ -12,10 +12,11 @@
 ## 文档与网页
 - [ ] 中英文 README、开发文档、落地页能力与依赖一致
 - [ ] README 已拆成 `README.md`（English）+ `README.zh-CN.md`（简中），顶部有语言切换，两份章节/链接一一对等（模板：SKILL.md §3.1、templates/README*.skeleton.md）
-- [ ] README 顶部居中放 Logo（96px）、一行真实 shields.io 勋章（release/CI/license/QuickLook/platform/路线特性）与语言切换；随后是相关仓库表（quicklook-workspace、quicklook-plugin-ship、同系列三仓、QuickLook）
+- [ ] README 顶部居中放 Logo（96px）、一行真实 shields.io 勋章（release/CI/license/QuickLook/platform/路线特性）与语言切换；随后是相关仓库表（quicklook-plugin-ship、同系列公开插件仓、QuickLook，不列私有工作仓库）
 - [ ] 界面预览使用落地页同源 `docs/assets/` 真实截图或已标注的示意图；`README.md` 用 `real-tab-*.en.png`、`README.zh-CN.md` 用 `real-tab-*.zh.png`，由仓库内 `Scripts/capture-screenshots.ps1` 生成（固定尺寸、2× 像素、清洗夹具数据根、无本机用户名）；`-Check` 全部 PASS，无旧的无语言后缀截图引用；演示视频源文件统一 `docs/assets/showcase.mp4` 且经 faststart 与解码校验
 - [ ] README 内嵌演示视频使用 GitHub 附件 URL 单独成行（不是 `[▶ showcase.mp4](docs/assets/showcase.mp4)` 普通链接，也不手写 `<video>`）；GitHub 页面 HTML 已渲染 `<video controls>` 且签名视频源返回 200
 - [ ] README 截图用标准 Markdown 语法（仅顶部居中块用 `<p align="center">`），无原始 HTML `<img>`；使用方法含入口步骤与操作表，注意事项如实写明路由边界、未验证环境、Unreleased 修复与只读/写操作区分
+- [ ] 播放器 README（中英对等）说明共享核心/独立格式模块边界、`MotionCore/` 为不可手改快照、MotionViewer 聚合版复用与下一次构建自动更新、独立版 Priority/发布边界；相关仓库表覆盖 GalaceanEffectsViewer、MotionViewer 等公开同系列仓（SKILL.md §3.2）
 - [ ] 标注网页模拟数据；保留批准的主题和模板结构
 - [ ] Logo/favicon/包装/插图与产品一致，保持约定比例
 - [ ] 模块初始、动画中间、终态、重播、手动接管、离屏与 reduced-motion 验证
@@ -32,7 +33,7 @@
 - [ ] 公开 Release 资产名、额外错名资产和客户端选择策略已核对
 
 ## 仓库元数据
-- [ ] 四仓 description 同句式（`QuickLook plugin for …`）、无版本号与未发布承诺
+- [ ] 各公开插件仓 description 同句式（`QuickLook plugin for …`）、无版本号与未发布承诺
 - [ ] website 指向 `status=built` 的自身 Pages；未部署项留空并说明
 - [ ] topics 含基线词 quicklook/quicklook-plugin/qlplugin/windows 与本品类词
 - [ ] About 结论来自 API 回读；降级为"未做浏览器验证"时已标注
@@ -49,6 +50,6 @@
 ## 发布与同步
 - [ ] build/release 与 Pages 分别记录实际 run ID / SHA / 结果
 - [ ] Pages 模式及 source 未被擅自迁移；线上内容对应预期提交
-- [ ] Skill 源/四仓副本/SkillDo 中心内容哈希一致，副本无本地改动被覆盖
+- [ ] Skill 源/各仓副本/SkillDo 中心内容哈希一致，副本无本地改动被覆盖
 - [ ] 工具路径真实软链接与数据库记录一致
 - [ ] 本地同步和 Git 远端发布状态分别报告；凭据只经 bwvault

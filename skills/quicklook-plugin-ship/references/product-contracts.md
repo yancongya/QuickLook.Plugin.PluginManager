@@ -2,6 +2,11 @@
 
 以下用于定位证据，更新时重新读目标源码，不能将其当永不变化的功能清单。
 
+## 共享核心与产品边界
+- `MotionViewer.Core/Shared` 只维护公共 WPF/WebView2 壳层、消息/导出/语言、公共控件与交互、性能采样和通用 Web 布局；各格式判定、播放引擎、专属界面与资源留在对应独立仓。
+- 各独立仓的 `MotionCore/` 是带 `manifest.json` 的同步快照，不能手改；`MotionModule.targets` 同时服务独立版和 MotionViewer 聚合版。
+- 聚合版 `QuickLook.Plugin.MotionViewer` 复用四个格式模块与共享核心；总工作区 `scripts/build-motion.ps1` 自动同步核心并按最新模块源码构建 MotionViewer。README 需按 `SKILL.md` §3.2 说明，不把快照或聚合版描述成各自重复维护。
+
 ## PAG / SVGA
 - Plugin.cs / 项目面板 / Resources/Web：格式路由、播放器桥接、清理。
 - PAG 使用 libpag；SVGA 1.x/2.x 需分别确认解码依赖。

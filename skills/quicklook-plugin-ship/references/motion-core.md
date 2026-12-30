@@ -1,5 +1,16 @@
 # 共用播放器与回归流程
 
+## 架构与仓库边界
+
+- **共享核心**：总工作区的 `MotionViewer.Core/Shared` 是唯一维护源，负责 WPF 外壳、WebView2 生命周期、消息桥接、导出、界面语言、公共按钮与背景交互、性能采样和通用 Web 布局/交互（`motion-layout.js`、`motion-ui.js`、`motion-interactions.js`、`motion-ui.css`、`perf-profiler.js`）。
+- **独立格式插件**：`pagviewer`、`SvgaViewer`、`alphavideoviewer`、`galaceaneffectsviewer` 各自维护 `Plugin.cs` 中的 `Format.SupportsPath` / `CanHandle` 与独立版 `Priority`（PAG 0、SVGA 10、Galacean 20、Alpha 100）、面板适配器、`Resources/Web` 格式脚本与引擎运行库。`MotionModule.targets` 声明模块 C# 文件，独立版和聚合版同时引用。
+- **共享快照**：四个独立仓的 `MotionCore/` 是 `scripts/sync-motion-core.py` 从 `MotionViewer.Core/Shared` 生成的快照，附 `manifest.json` 哈希校验。禁止手改 `MotionCore/`；先改共享核心，再同步并验证独立版与聚合版。
+- **聚合预览插件 MotionViewer**：`Plugin.cs` 只负责 Priority 101、四格式路由和逐项接管菜单/`MotionViewer.formats`，复用共享核心和四个格式模块，不重复格式判定或播放实现。总工作区构建时，`scripts/build-motion.ps1` 先执行 `sync-motion-core.py --apply` 同步快照，再直接读取四个格式模块最新源码构建 MotionViewer；共享核心修复或格式模块业务更新会在总预览插件下一次构建时自动进入聚合版。`-All` 同时构建四个独立插件和聚合版，每个安装包仍由各自 `Scripts/build.ps1` 生成。
+- **发布边界**：公开聚合版仓库 `QuickLook.Plugin.MotionViewer` 内的 `MotionViewer.Core/Shared` 与四个格式目录是从总工作区同步的发布快照，独立插件仍各自保留 Priority、安装包和 Release；公开发布走各仓自己的版本与 CI 流程，不把本地构建当成远端自动更新。
+- **README 说明要求**：五个播放器仓的中英文 README 都要说明上述业务边界、`MotionCore` 快照不可手改、聚合版复用与下一次构建自动更新、独立版 Priority/发布边界，并在项目结构后给出对等的“共用核心与维护方式 / Shared core and maintenance”段落。
+
+## 共用层内容
+
 总工作区的 MotionViewer.Core/Shared 维护 WPF、WebView2 生命周期、消息、导出、语言、基础按钮、背景交互和性能采样。具体格式的文件识别、播放引擎、参数、资源访问和特有界面留在四个独立仓。新增 C# 文件写入对应 MotionModule.targets，独立版和合并版同时引用。新增外部依赖还需核对两个 csproj。MOTION_BUNDLE 条件下禁用独立版入口。
 
 ## 播放器接入

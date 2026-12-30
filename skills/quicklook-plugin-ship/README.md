@@ -1,9 +1,10 @@
 # quicklook-plugin-ship
 
-QuickLook 四类插件的开发、落地页、文档、打包发布和规范同步工作流。支持 PAG、SVGA、AlphaVideo 和原生 WPF PluginManager。
+QuickLook 播放器与管理器插件族的开发、落地页、文档、打包发布和规范同步工作流。覆盖 PAG、SVGA、AlphaVideo、Galacean Effects 四个独立播放器、MotionViewer 四格式聚合预览插件、MotionCore 共享核心，以及原生 WPF PluginManager。
 
 ## 文件
 - SKILL.md：入口与分层验收规则。
+- references/motion-core.md：共享核心边界、独立格式模块、总预览插件自动同步构建与回归流程。
 - references/product-contracts.md：产品差异及源码锚点。
 - references/landing-contract.md：复制改造、资产与动态交互契约。
 - references/webview2-patterns.md：按需读取的播放器模式；不适用于所有产品。

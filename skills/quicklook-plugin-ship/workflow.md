@@ -1,7 +1,7 @@
 # 工作流：核对 → 改造 → 分层验证 → 同步
 
 1. 记录仓库/分支/dirty/sparse 与改动权限，先运行 scripts/audit_alignment.py。
-2. 从主插件源码建立证据矩阵，选择 PAG / SVGA / Alpha / 原生 WPF 路线。
+2. 从主插件源码建立证据矩阵，选择 PAG / SVGA / Alpha / Galacean Effects / MotionViewer 共享核心路线或原生 WPF；播放器改动先核对 `MotionViewer.Core/Shared`、格式模块 `MotionModule.targets` 与独立版 Priority，再按 SKILL.md §3.2 同步 README 架构说明。
 3. 改用户授权的层；模板复制后改造，不重写无关逻辑或删除未追踪资产。重写或新建 README 按 SKILL.md §3.1 双语模板（`README.md` + `README.zh-CN.md`，资源取 `docs/assets/`，截图用标准 Markdown，演示视频用 GitHub 附件 URL 单独成行）。
 4. 根据 checklist.md 分别做静态、浏览器、Windows 宿主、CI/Release 与 Pages 验证。Windows 宿主先跑命名管道自动冒烟（SKILL.md §9、templates/host-smoke-test.ps1）；未具备环境的层写待验。README / 落地页截图先运行 `Scripts/capture-screenshots.ps1`（SKILL.md §9.1、templates/ui-capture.ps1），更新资产后递增 `?v=` 并用 `-Check` 校验；宿主冒烟截图只留作验收证据，不直接充当 README 展示图。
 5. 复用经验先更新独立 Skill 源，保留旧基线；同步器 dry-run → 冲突检查 → --apply → 哈希比对。
