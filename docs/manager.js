@@ -2,6 +2,7 @@ let english = false;
 const t = (zh, en) => (english ? en : zh);
 
 // Hero interactive multi-layer dossier + real 4-tab WPF screenshot preview
+const heroBox = document.querySelector('.manager-hero');
 const folder = document.getElementById('folder-file');
 const dossierBtns = [...document.querySelectorAll('[data-dossier]')];
 const heroDossier = document.querySelector('.hero-dossier');
@@ -10,12 +11,18 @@ const space = document.getElementById('space-key');
 const status = document.getElementById('hero-status');
 const realShot = document.getElementById('hero-real-shot');
 const shotTabs = [...document.querySelectorAll('.real-tab-hotspots [data-shot]')];
+const marquee = document.getElementById('hero-marquee');
 let selectedTarget = 'installed';
 let selected = false;
 let heroOpen = false;
+let panelAnimating = false;
+let held = null;
+let drag = null;
+let sourceSnapshot = null;
+const prefersReducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function realShotAsset(key) {
-  return `./assets/real-tab-${key}.${english ? 'en' : 'zh'}.png?v=20261224_1`;
+  return `./assets/real-tab-${key}.${english ? 'en' : 'zh'}.png?v=20261231_1`;
 }
 
 function switchShot(key) {
@@ -25,18 +32,22 @@ function switchShot(key) {
 
 function heroStatus() {
   if (!status) return;
+  if (held) {
+    status.textContent = t(heroOpen ? '松开后面板收回' : '松开后展开管理面板', heroOpen ? 'Release to collapse the panel' : 'Release to open the panel');
+    return;
+  }
   if (heroOpen) {
-    status.textContent = t('真实面板截图 · 点击上方页签切换 · Space 收起', 'Real panel screenshots · click tabs to switch · Space to close');
+    status.textContent = t('真实面板截图 · 点击上方页签切换 · 按住 Space 松开收起', 'Real panel screenshots · click tabs to switch · hold Space to collapse');
     return;
   }
   if (!selected) {
-    status.textContent = t('点击文件夹或后方层级，再按空格预览', 'Click folder or a layer behind it, then press Space.');
+    status.textContent = t('点击或拖动框选目录层级，再按住空格预览', 'Click or drag a box around a folder layer, then hold Space.');
     return;
   }
   const names = {
-    installed: ['已选中 QuickLook 数据目录，按 Space 打开', 'QuickLook data folder selected. Press Space to open.'],
-    catalog: ['已选中 Plugins 子目录，按 Space 打开', 'Plugins subfolder selected. Press Space to open.'],
-    logs: ['已选中 QuickLook.config，按 Space 查看配置日志', 'QuickLook.config selected. Press Space for logs.']
+    installed: ['已选中 QuickLook 数据目录，按住 Space 松开打开', 'QuickLook data folder selected. Hold and release Space to open.'],
+    catalog: ['已选中 Plugins 子目录，按住 Space 松开打开', 'Plugins subfolder selected. Hold and release Space to open.'],
+    logs: ['已选中 QuickLook.config，按住 Space 松开查看配置日志', 'QuickLook.config selected. Hold and release Space for logs.']
   };
   status.textContent = t(...(names[selectedTarget] || names.installed));
 }
@@ -48,18 +59,133 @@ function selectDossier(target) {
   heroStatus();
 }
 
+function deselectDossier() {
+  selected = false;
+  dossierBtns.forEach(b => b.setAttribute('aria-pressed', 'false'));
+  if (status) status.textContent = t('点击或拖动框选目录层级，再按住空格预览', 'Click or drag a box around a folder layer, then hold Space.');
+}
+
+function overlapArea(a, b) {
+  const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+  const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+  return w > 0 && h > 0 ? w * h : 0;
+}
+
+function marqueeTarget(box) {
+  const entries = [
+    { el: folder, target: 'installed' },
+    { el: dossierBtns.find(b => b.dataset.dossier === 'catalog'), target: 'catalog' },
+    { el: dossierBtns.find(b => b.dataset.dossier === 'logs'), target: 'logs' }
+  ];
+  let best = null, bestScore = 0;
+  for (const entry of entries) {
+    if (!entry.el) continue;
+    const rect = entry.el.getBoundingClientRect();
+    const area = overlapArea(box, rect);
+    const score = area / Math.max(1, rect.width * rect.height);
+    if (score > bestScore) { bestScore = score; best = entry.target; }
+  }
+  return best;
+}
+
+function nudge() {
+  if (!heroBox) return;
+  heroBox.classList.remove('nudge');
+  void heroBox.offsetWidth;
+  heroBox.classList.add('nudge');
+  if (status) status.textContent = t('请先点击目录或层级，再按住 Space', 'Select a folder or layer first, then hold Space.');
+}
+
+function sourceElement() {
+  if (selectedTarget === 'installed') return folder;
+  return dossierBtns.find(b => b.dataset.dossier === selectedTarget) || folder;
+}
+
+function sourceRect() {
+  const el = sourceElement();
+  const r = el.getBoundingClientRect();
+  return { left: r.left, top: r.top, width: r.width, height: r.height };
+}
+
 function toggleHero(force) {
-  if (!selected && !heroOpen) selectDossier('installed');
+  if (panelAnimating) return;
   const opening = typeof force === 'boolean' ? force : !heroOpen;
   if (opening === heroOpen) return;
+  if (opening && !selected) {
+    nudge();
+    return;
+  }
+  const fromRect = opening ? sourceRect() : (sourceSnapshot || sourceRect());
+  if (opening) sourceSnapshot = fromRect;
   heroOpen = opening;
-  windowPanel.hidden = !opening;
-  folder.classList.toggle('is-hidden', opening);
-  heroDossier?.classList.toggle('is-hidden', opening);
+  if (opening) {
+    switchShot(selectedTarget);
+    windowPanel.hidden = false;
+    space.focus({ preventScroll: true });
+  }
+  folder.classList.add('is-hidden');
+  heroDossier?.classList.add('is-hidden');
   space.setAttribute('aria-expanded', String(opening));
-  if (opening) switchShot(selectedTarget);
   heroStatus();
-  if (!opening) folder.focus();
+
+  const settleClosed = () => {
+    windowPanel.hidden = true;
+    folder.classList.remove('is-hidden');
+    heroDossier?.classList.remove('is-hidden');
+    const restore = sourceElement();
+    (restore || space).focus({ preventScroll: true });
+  };
+
+  if (prefersReducedMotion() || !windowPanel.animate) {
+    if (!opening) settleClosed();
+    return;
+  }
+
+  panelAnimating = true;
+  const finalRect = windowPanel.getBoundingClientRect();
+  const dx = fromRect.left + fromRect.width / 2 - (finalRect.left + finalRect.width / 2);
+  const dy = fromRect.top + fromRect.height / 2 - (finalRect.top + finalRect.height / 2);
+  const sx = fromRect.width / finalRect.width;
+  const sy = fromRect.height / finalRect.height;
+  const collapsed = { transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`, opacity: .15 };
+  const expanded = { transform: 'translate(0, 0) scale(1)', opacity: 1 };
+  const frames = opening ? [collapsed, expanded] : [expanded, collapsed];
+  const animation = windowPanel.animate(frames, { duration: 510, easing: 'cubic-bezier(.18,.83,.2,1)' });
+  animation.finished.catch(() => {}).then(() => {
+    panelAnimating = false;
+    if (!heroOpen) settleClosed();
+  });
+}
+
+function pressKey(source, pointerId) {
+  if (panelAnimating || held) return;
+  if (!selected && !heroOpen) {
+    nudge();
+    return;
+  }
+  held = { source, pointerId };
+  space.classList.remove('releasing');
+  space.classList.add('down');
+  heroBox?.classList.add('holding');
+  heroStatus();
+}
+
+function releaseKey(source, pointerId) {
+  if (!held || held.source !== source || (source === 'pointer' && pointerId !== held.pointerId)) return;
+  held = null;
+  heroBox?.classList.remove('holding');
+  space.classList.remove('down');
+  void space.offsetWidth;
+  space.classList.add('releasing');
+  toggleHero();
+}
+
+function cancelHold() {
+  if (!held) return;
+  held = null;
+  heroBox?.classList.remove('holding');
+  space.classList.remove('down');
+  heroStatus();
 }
 
 dossierBtns.forEach(btn => {
@@ -67,30 +193,114 @@ dossierBtns.forEach(btn => {
 });
 space?.setAttribute('aria-controls', 'hero-window');
 space?.setAttribute('aria-expanded', 'false');
-space?.addEventListener('click', () => toggleHero());
+space?.addEventListener('pointerdown', event => {
+  if (event.button !== undefined && event.button !== 0) return;
+  event.preventDefault();
+  pressKey('pointer', event.pointerId);
+  if (held?.source === 'pointer') {
+    try { space.setPointerCapture(event.pointerId); } catch (_) {}
+  }
+});
+window.addEventListener('pointerup', event => releaseKey('pointer', event.pointerId));
+window.addEventListener('pointercancel', event => {
+  if (held?.source === 'pointer' && (event.pointerId === undefined || event.pointerId === held.pointerId)) cancelHold();
+});
+space?.addEventListener('lostpointercapture', () => {
+  if (held?.source === 'pointer') cancelHold();
+});
+space?.addEventListener('click', event => {
+  if (event.detail === 0) {
+    if (!selected && !heroOpen) { nudge(); return; }
+    toggleHero();
+  }
+});
 document.getElementById('hero-close')?.addEventListener('click', () => toggleHero(false));
 shotTabs.forEach(tab => tab.addEventListener('click', () => switchShot(tab.dataset.shot)));
 
+heroBox?.addEventListener('pointerdown', event => {
+  if (heroOpen || panelAnimating) return;
+  if (event.pointerType !== 'mouse' || event.button !== 0) return;
+  if (event.target.closest('.folder-file, [data-dossier], .manager-hero-controls, #hero-window')) return;
+  const r = heroBox.getBoundingClientRect();
+  drag = { x0: event.clientX - r.left, y0: event.clientY - r.top, moved: false };
+});
+window.addEventListener('pointermove', event => {
+  if (!drag || heroOpen) return;
+  const r = heroBox.getBoundingClientRect();
+  const x = event.clientX - r.left, y = event.clientY - r.top;
+  const dx = x - drag.x0, dy = y - drag.y0;
+  if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+  drag.moved = true;
+  if (!marquee) return;
+  marquee.style.display = 'block';
+  marquee.style.left = Math.min(drag.x0, x) + 'px';
+  marquee.style.top = Math.min(drag.y0, y) + 'px';
+  marquee.style.width = Math.abs(dx) + 'px';
+  marquee.style.height = Math.abs(dy) + 'px';
+});
+window.addEventListener('pointerup', () => {
+  if (!drag) return;
+  const moved = drag.moved;
+  drag = null;
+  const box = moved && marquee ? marquee.getBoundingClientRect() : null;
+  if (marquee) marquee.style.display = 'none';
+  if (!moved || !box) { deselectDossier(); return; }
+  const target = marqueeTarget(box);
+  if (target) selectDossier(target); else deselectDossier();
+});
+
+function heroInView() {
+  if (!heroBox) return false;
+  const bounds = heroBox.getBoundingClientRect();
+  return !(bounds.bottom < 80 || bounds.top > innerHeight);
+}
+
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && heroOpen) {
-    toggleHero(false);
+  if (event.key === 'Escape') {
+    if (held) { cancelHold(); event.preventDefault(); return; }
+    if (heroOpen) { toggleHero(false); event.preventDefault(); }
     return;
   }
   if (event.code !== 'Space' || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
-  if (event.target.matches('[data-dossier]')) {
+  const target = event.target instanceof Element ? event.target : null;
+  if (target?.closest('input,textarea,select,a,[contenteditable="true"]')) return;
+  const active = document.activeElement instanceof Element ? document.activeElement : null;
+  if (active?.closest('input,textarea,select,a,[contenteditable="true"]')) return;
+
+  if (heroOpen) {
+    // Leave native Space activation to controls inside the preview panel.
+    const control = target?.closest('button,[role="tab"]') || active?.closest('button,[role="tab"]');
+    if (control && control !== space && !control.matches('[data-dossier]')) return;
     event.preventDefault();
-    selectDossier(event.target.dataset.dossier);
-    toggleHero(true);
+    pressKey('keyboard');
     return;
   }
-  if (event.target.closest('input,button,a,select,textarea')) return;
-  const heroBox = document.querySelector('.manager-hero');
-  if (!heroBox) return;
-  const bounds = heroBox.getBoundingClientRect();
-  if (bounds.bottom < 80 || bounds.top > innerHeight) return;
+
+  const dossier = target?.matches?.('[data-dossier]')
+    ? target
+    : (active?.matches?.('[data-dossier]') ? active : null);
+  if (dossier && !dossier.closest('#hero-window')) {
+    event.preventDefault();
+    if (!selected || selectedTarget !== dossier.dataset.dossier) selectDossier(dossier.dataset.dossier);
+    if (!panelAnimating) pressKey('keyboard');
+    return;
+  }
+
+  if (target && target.closest('button') && target !== space) return;
+  if (active && active.closest('button') && active !== space) return;
+  if (!heroInView()) return;
   event.preventDefault();
-  toggleHero();
+  pressKey('keyboard');
 });
+
+document.addEventListener('keyup', event => {
+  if (event.code !== 'Space') return;
+  if (held?.source === 'keyboard') {
+    event.preventDefault();
+    releaseKey('keyboard');
+  }
+});
+window.addEventListener('blur', cancelHold);
 
 // Centered showcase in #features (auto-cycles when visible, click pills to jump)
 const storySection = document.getElementById('features');
@@ -223,7 +433,7 @@ storyHotspot?.addEventListener('click', () => {
 
 function scheduleStory() {
   clearTimeout(storyTimer);
-  if (!storyVisible || storyManual || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!storyVisible || storyManual || document.hidden) return;
   storyTimer = setTimeout(() => {
     setStoryStep((activeStory + 1) % storySteps.length);
     scheduleStory();
@@ -311,8 +521,8 @@ if ('IntersectionObserver' in window) {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
         sectionLinks.forEach(a => {
-          if (a.hash === '#' + entry.target.id) a.setAttribute('aria-current', 'location');
-          else a.removeAttribute('aria-current');
+          if (a.hash === '#' + entry.target.id) { a.setAttribute('aria-current', 'location'); a.classList.remove('active'); }
+          else { a.removeAttribute('aria-current'); a.classList.remove('active'); }
         });
       }
     },
@@ -327,8 +537,9 @@ const revealGroups = [
   ['#why .why-copy', '#why .manager-journey'],
   ['#features .story-container'],
   ['#dev .source-map', '#dev .developer-copy'],
-  ['#faq .faq-layout > div:first-child', '#faq .faq-list'],
-  ['#related .section-heading', '#related .family-list'],
+  ['#docs .docs-copy', '#docs .docs-panel'],
+  ['#about #quicklook', '#about .family'],
+  ['#faq .faq-heading', '#faq .faq-list'],
   ['#download .package-art', '#download h2', '#download > .wrap > p', '#download .download-buttons']
 ];
 
@@ -358,3 +569,27 @@ if ('IntersectionObserver' in window) {
     event.target.closest('[data-reveal]')?.setAttribute('data-reveal', 'visible');
   });
 }
+
+// Documentation tabs
+document.querySelectorAll('.documentation .docs-tabs').forEach(group => {
+  const tabs = [...group.querySelectorAll('[role="tab"]')];
+  const open = tab => {
+    tabs.forEach(item => {
+      const selected = item === tab;
+      item.setAttribute('aria-selected', selected ? 'true' : 'false');
+      item.tabIndex = selected ? 0 : -1;
+      const panel = document.getElementById(item.getAttribute('aria-controls'));
+      if (panel) panel.hidden = !selected;
+    });
+  };
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => open(tab));
+    tab.addEventListener('keydown', event => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
+      tabs[next].focus(); open(tabs[next]);
+    });
+  });
+  open(tabs.find(tab => tab.getAttribute('aria-selected') === 'true') || tabs[0]);
+});

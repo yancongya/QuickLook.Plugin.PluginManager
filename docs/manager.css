@@ -149,8 +149,6 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:30;op
 .hero-dossier button.sheet-back{top:16px;transform:translateX(-60%) rotate(-10deg)}
 .hero-dossier button.sheet-mid{top:72px;transform:translateX(-34%) rotate(8deg);text-align:right}
 .hero-dossier button.dossier-sheet span{margin-top:6px;opacity:.75}
-.manager-hero:hover .sheet-back{transform:translateX(-68%) rotate(-13deg) translateY(-6px)}
-.manager-hero:hover .sheet-mid{transform:translateX(-26%) rotate(11deg) translateY(-4px)}
 .hero-dossier button.dossier-sheet[aria-pressed=true]{border-color:var(--ink)!important;box-shadow:0 12px 26px var(--shadow)}
 section:not(.intro-box,.main){padding:80px 0}
 .story-showcase{padding:80px 0;background:var(--bg);border-top:1px solid var(--border);border-bottom:1px solid var(--border)}

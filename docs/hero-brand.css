@@ -1,5 +1,5 @@
 /* PAG family hero: a real outlined wordmark image + oversized brand texture. */
-body .intro-box{position:relative;isolation:isolate;overflow:clip}
+body .intro-box{position:relative;isolation:isolate;overflow:visible;z-index:2}
 body .intro-box::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:url('./assets/manager-hero-texture.svg') no-repeat -150px -125px / 820px 820px;opacity:1;mask-image:linear-gradient(90deg, currentColor 0%,currentColor 55%,transparent 95%)}
 body .intro-box>.wrap{position:relative;z-index:1}
 body .intro-box .hero-brand{display:flex;align-items:center;flex-wrap:wrap;gap:12px 15px;height:auto;min-height:78px;margin:0 0 24px;padding:0;letter-spacing:-.055em;line-height:1.1}
@@ -11,3 +11,47 @@ body .intro-box .hero-product-promise{font-size:20px;line-height:1.5;font-weight
 @media(min-width:681px) and (max-width:1100px){body .intro-box .hero-brand>img{width:220px}body .intro-box .hero-brand>span{font-size:40px}}
 @media(max-width:680px){body .intro-box::before{background-position:-200px -40px;background-size:650px 650px}body .intro-box .hero-brand{gap:10px 12px;min-height:60px;margin-bottom:22px}body .intro-box .hero-brand>img{width:205px}body .intro-box .hero-brand>span{font-size:39px}body .intro-box .alpha-hero-brand>span{font-size:35px}body .intro-box .hero-product-promise{font-size:18px}}
 @media(max-width:380px){body .intro-box .hero-brand>img{width:190px}}
+
+/* Shared hero interaction (matches the other QuickLook plugin landing pages natively) */
+@media(min-width:1200px){body .intro-box>.wrap{width:980px}}
+@media(min-width:901px) and (max-width:1199px){body .intro-box>.wrap{width:calc(100% - 90px)}}
+body .intro-box{--pm-win-w:min(680px,calc(50vw - 34px));--pm-win-h:calc(var(--pm-win-w)*.7 + 32px);--pm-tint:rgba(63,74,55,.16);background:transparent;border-bottom:0;padding:84px 0 48px}
+body .intro-box>.wrap{position:relative;display:block;min-height:440px}
+body .intro-box .main-content{width:476px;max-width:100%;padding-top:9px}
+body .intro-box .wrap .manager-hero{position:absolute;right:-42px;top:15px;width:500px;height:440px;min-height:0;margin:0;user-select:none}
+body .intro-box .wrap .manager-hero .pm-aura{position:absolute;left:50%;top:196px;width:390px;height:330px;transform:translate(-50%,-50%);background:radial-gradient(ellipse,var(--pm-tint),transparent 70%);filter:blur(12px);opacity:.55;pointer-events:none;z-index:0;transition:transform .35s,opacity .35s}
+body .intro-box .wrap .manager-hero.holding .pm-aura{transform:translate(-50%,-50%) scale(1.12);opacity:1}
+body .intro-box .wrap .manager-hero.holding .folder-file,body .intro-box .wrap .manager-hero.holding .dossier-sheet{box-shadow:0 19px 34px var(--shadow),0 0 0 8px var(--pm-tint)!important}
+body .intro-box .wrap .manager-hero #hero-window.manager-window{position:absolute;top:0!important;bottom:auto!important;left:-22px!important;right:auto!important;width:var(--pm-win-w)!important;height:var(--pm-win-h)!important;max-width:none!important;max-height:none!important;will-change:transform,opacity}
+body .intro-box .wrap .manager-hero .manager-titlebar{height:32px!important;padding:0 12px!important;font-size:12px!important}
+body .intro-box .wrap .manager-hero .manager-titlebar button{width:26px;height:26px;min-height:26px}
+body .intro-box .wrap .manager-hero .real-shot-stage{position:relative;flex:1 1 auto;min-height:0;background:var(--surface);overflow:hidden}
+body .intro-box .wrap .manager-hero .real-shot-stage img{display:block;width:100%;height:100%;aspect-ratio:auto;object-fit:contain;object-position:center;background:var(--surface)}
+body .intro-box .wrap .manager-hero .marquee{position:absolute;display:none;z-index:8;border:1px solid var(--ink);background:var(--pm-tint);border-radius:3px;pointer-events:none}
+body .intro-box .wrap .manager-hero #space-key.key{position:relative;display:inline-flex;align-items:center;justify-content:center;width:165px;height:47px;min-height:47px;padding:0;background:linear-gradient(#fff,#f2f4ef);border:1px solid var(--border-strong);border-radius:11px;color:var(--ink);font:700 12px/1 var(--mono);letter-spacing:.1em;box-shadow:0 4px 0 var(--border-strong),0 9px 16px var(--shadow);cursor:pointer;touch-action:none;user-select:none;transform-origin:50% 65%;transition:transform .19s cubic-bezier(.2,.8,.2,1),box-shadow .18s ease}
+body .intro-box .wrap .manager-hero #space-key.key:before{content:"";position:absolute;inset:4px 5px 6px;border:1px solid var(--border);border-radius:8px;pointer-events:none}
+body .intro-box .wrap .manager-hero #space-key.key span{position:relative}
+body .intro-box .wrap .manager-hero #space-key.key:not(.down):hover{transform:translateY(-2px);box-shadow:0 6px 0 var(--border-strong),0 13px 19px var(--shadow)}
+body .intro-box .wrap .manager-hero #space-key.key.down{transform:translateY(4px) scaleX(1.045) scaleY(.92)!important;box-shadow:0 1px 0 var(--border-strong),0 3px 9px var(--shadow)!important}
+body .intro-box .wrap .manager-hero #space-key.key.releasing{animation:pm-key-return .43s cubic-bezier(.18,.83,.2,1) both}
+body .intro-box .wrap .manager-hero #hero-status{margin-top:10px;font-size:11px;line-height:1.5}
+@keyframes pm-key-return{0%{transform:translateY(4px) scale(1.045,.92)}45%{transform:translateY(-2px) scale(.99,1.025)}100%{transform:none}}
+body .intro-box .wrap .manager-hero.nudge .folder-file{animation:pm-hero-nudge .42s ease}
+@keyframes pm-hero-nudge{0%,100%{transform:translateX(-50%)}25%{transform:translateX(-50%) rotate(-2.5deg)}55%{transform:translateX(-50%) rotate(2.5deg)}80%{transform:translateX(-50%) rotate(-1deg)}}
+@media(min-width:901px) and (max-width:1199px){body .intro-box{--pm-win-w:min(680px,calc(47vw - 40px))}body .intro-box .main-content{width:49%;padding-top:9px}body .intro-box .wrap .manager-hero{right:-40px;width:47%;height:420px}}
+@media(max-width:900px){body .intro-box{--pm-win-w:min(620px,calc(100vw - 24px));padding:56px 0 42px}body .intro-box>.wrap{display:block;min-height:0;width:calc(100% - 90px)}body .intro-box .main-content{width:100%;padding-top:0}body .intro-box .wrap .manager-hero{display:block;position:relative;top:auto;right:auto;width:min(100%,500px);height:440px;margin:18px auto 0}body .intro-box .wrap .manager-hero #hero-window.manager-window{left:50%!important;translate:-50% 0!important}}
+@media(max-width:800px){body .intro-box>.wrap{width:calc(100% - 48px)}}
+@media(max-width:680px){body .intro-box{padding:40px 0 44px}body .intro-box .wrap .manager-hero{margin-top:16px}}
+
+@media(max-width:680px){body .intro-box .manager-hero-brand>img{width:185px}body .intro-box .manager-hero-brand>span{font-size:36px}}
+@media(max-width:360px){body .intro-box .manager-hero-brand>img{width:160px}body .intro-box .manager-hero-brand>span{font-size:33px}}
+
+/* Hover, focus and selected feedback aligned with the other QuickLook hero demos */
+body .intro-box .wrap .manager-hero .folder-file[aria-pressed="true"],
+body .intro-box .wrap .manager-hero .dossier-sheet[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:3px}
+@media(hover:hover) and (pointer:fine){
+  body .intro-box .wrap .manager-hero .folder-file:not(.is-hidden):hover{transform:translateX(-50%) translateY(-6px);box-shadow:0 19px 34px var(--shadow),0 0 0 8px var(--pm-tint)}
+  body .intro-box .wrap .manager-hero .dossier-sheet:not(.is-hidden):hover{box-shadow:0 19px 34px var(--shadow),0 0 0 8px var(--pm-tint)}
+  body .intro-box .wrap .manager-hero .dossier-sheet.sheet-back:hover{transform:translateX(-60%) rotate(-10deg) translateY(-6px)}
+  body .intro-box .wrap .manager-hero .dossier-sheet.sheet-mid:hover{transform:translateX(-34%) rotate(8deg) translateY(-6px)}
+}
