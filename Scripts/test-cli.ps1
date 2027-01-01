@@ -1,4 +1,4 @@
-param(
+﻿param(
     [switch]$VerifyFeatures,
     [switch]$ShowWindow,
     [string]$ScreenshotPath = ""
@@ -192,7 +192,7 @@ try {
         Write-Host ("TamperCheck: Rejected as expected -> " + $tamperErr)
 
         # 4. Verify HotUpdateService.PreparePlan on local AlphaVideoViewer.qlplugin if present
-        $alphaPkg = "f:\quicklook-dev\alphavideoviewer\QuickLook.Plugin.AlphaVideoViewer.qlplugin"
+        $alphaPkg = Join-Path $PSScriptRoot "..\..\QuickLook.Plugin.AlphaVideoViewer\QuickLook.Plugin.AlphaVideoViewer.qlplugin"
         if (Test-Path $alphaPkg) {
             $hotErr = ""
             $hotPlan = [QuickLook.Plugin.PluginManager.Services.HotUpdateService]::PreparePlan($alphaPkg, "QuickLook.Plugin.AlphaVideoViewer", [ref]$hotErr)
